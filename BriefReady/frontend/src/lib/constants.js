@@ -1,73 +1,73 @@
-// Strict consistent status palette across the entire BriefReady workspace.
-// Emerald = Confirmed, Amber = Unclear, Rose = Missing / To Be Confirmed.
+// Bespoke Editorial Palette: Warm Obsidian + Burnished Copper (#E07A5F) + Royal Amethyst (#A78BFA).
+// Semantic Statuses: Sage (#34D399) = Confirmed, Gold (#F59E0B) = Unclear, Crimson (#F43F5E) = Missing.
 
 export const STATUS_META = {
   confirmed: {
     label: 'Confirmed',
     short: 'CONFIRMED',
-    dot: 'bg-emerald-400',
-    text: 'text-emerald-300',
-    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
-    border: 'border-emerald-500/30',
-    highlight: 'bg-emerald-500/20 border-b-2 border-emerald-400 text-emerald-100',
-    highlightActive: 'bg-emerald-500/35 border-b-2 border-emerald-300 text-white ring-1 ring-emerald-400/60',
+    dot: 'bg-[#34D399]',
+    text: 'text-[#34D399]',
+    badge: 'bg-[#34D399]/10 text-[#34D399] border-[#34D399]/30',
+    border: 'border-[#34D399]/40',
+    highlight: 'bg-[#34D399]/12 border-b border-[#34D399] text-[#F5F3EF]',
+    highlightActive: 'bg-[#34D399]/25 border-b-2 border-[#34D399] text-white',
   },
   unclear: {
     label: 'Unclear',
     short: 'UNCLEAR',
-    dot: 'bg-amber-400',
-    text: 'text-amber-300',
-    badge: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
-    border: 'border-amber-500/30',
-    highlight: 'bg-amber-500/20 border-b-2 border-amber-400 text-amber-100',
-    highlightActive: 'bg-amber-500/35 border-b-2 border-amber-300 text-white ring-1 ring-amber-400/60',
+    dot: 'bg-[#F59E0B]',
+    text: 'text-[#F59E0B]',
+    badge: 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30',
+    border: 'border-[#F59E0B]/40',
+    highlight: 'bg-[#F59E0B]/10 underline decoration-wavy decoration-[#F59E0B]/85 underline-offset-4 text-[#F5F3EF]',
+    highlightActive: 'bg-[#F59E0B]/25 underline decoration-wavy decoration-[#F59E0B] underline-offset-4 text-white',
   },
   missing: {
-    label: 'Missing / TBC',
+    label: 'Missing',
     short: 'MISSING',
-    dot: 'bg-rose-400',
-    text: 'text-rose-300',
-    badge: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
-    border: 'border-rose-500/30',
-    highlight: 'bg-rose-500/20 border-b-2 border-rose-400 text-rose-100',
-    highlightActive: 'bg-rose-500/35 border-b-2 border-rose-300 text-white ring-1 ring-rose-400/60',
+    dot: 'bg-[#F43F5E]',
+    text: 'text-[#F43F5E]',
+    badge: 'bg-[#F43F5E]/10 text-[#F43F5E] border-[#F43F5E]/30',
+    border: 'border-[#F43F5E]/40',
+    highlight: 'bg-[#F43F5E]/12 border-b border-[#F43F5E] text-[#F5F3EF]',
+    highlightActive: 'bg-[#F43F5E]/25 border-b-2 border-[#F43F5E] text-white',
   },
 }
 
 export const PROJECT_STATUS_META = {
   needs_clarification: {
     label: 'Needs Clarification',
-    dot: 'bg-rose-400',
-    text: 'text-rose-300',
+    dot: 'bg-[#F43F5E]',
+    text: 'text-[#F43F5E]',
   },
   in_review: {
     label: 'In Review',
-    dot: 'bg-amber-400',
-    text: 'text-amber-300',
+    dot: 'bg-[#F59E0B]',
+    text: 'text-[#F59E0B]',
   },
   ready_to_confirm: {
     label: 'Ready to Confirm',
-    dot: 'bg-emerald-400',
-    text: 'text-emerald-300',
+    dot: 'bg-[#34D399]',
+    text: 'text-[#34D399]',
   },
 }
 
 export const PRIORITY_META = {
   critical: {
-    label: 'Critical',
-    badge: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+    label: 'CRITICAL',
+    badge: 'bg-[#F43F5E]/10 text-[#F43F5E] border-[#F43F5E]/30',
   },
   high: {
-    label: 'High',
-    badge: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+    label: 'HIGH',
+    badge: 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30',
   },
   medium: {
-    label: 'Medium',
-    badge: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+    label: 'MEDIUM',
+    badge: 'bg-[#A78BFA]/10 text-[#A78BFA] border-[#A78BFA]/30',
   },
   low: {
-    label: 'Low',
-    badge: 'bg-slate-700/60 text-slate-300 border-slate-600/50',
+    label: 'LOW',
+    badge: 'bg-[#1A1821] text-[#9E99A8] border-[#24212C]',
   },
 }
 

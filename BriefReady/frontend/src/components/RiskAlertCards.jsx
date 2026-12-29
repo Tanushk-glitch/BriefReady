@@ -1,99 +1,94 @@
-import { AlertOctagon, AlertTriangle, GitCompareArrows, ShieldAlert } from 'lucide-react'
+import { AlertOctagon, AlertTriangle, ShieldAlert } from 'lucide-react'
 
-const SEVERITY_STYLE = {
+const SEVERITY_META = {
   critical: {
-    border: 'border-rose-500/45',
-    bg: 'bg-rose-500/10',
-    badge: 'bg-rose-500/20 text-rose-200 border-rose-500/40',
+    badge: 'bg-[#F43F5E]/10 text-[#F43F5E] border-[#F43F5E]/30',
     icon: AlertOctagon,
-    iconColor: 'text-rose-400',
+    iconColor: 'text-[#F43F5E]',
   },
   high: {
-    border: 'border-amber-500/40',
-    bg: 'bg-amber-500/8',
-    badge: 'bg-amber-500/20 text-amber-200 border-amber-500/40',
+    badge: 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30',
     icon: AlertTriangle,
-    iconColor: 'text-amber-400',
+    iconColor: 'text-[#F59E0B]',
   },
   medium: {
-    border: 'border-sky-500/30',
-    bg: 'bg-sky-500/5',
-    badge: 'bg-sky-500/15 text-sky-200 border-sky-500/35',
+    badge: 'bg-[#A78BFA]/10 text-[#A78BFA] border-[#A78BFA]/30',
     icon: ShieldAlert,
-    iconColor: 'text-sky-400',
+    iconColor: 'text-[#A78BFA]',
   },
   low: {
-    border: 'border-slate-700',
-    bg: 'bg-[#111827]',
-    badge: 'bg-slate-700/60 text-slate-300 border-slate-600/40',
+    badge: 'bg-[#1A1821] text-[#9E99A8] border-[#24212C]',
     icon: ShieldAlert,
-    iconColor: 'text-slate-400',
+    iconColor: 'text-[#6B6678]',
   },
 }
 
 export default function RiskAlertCards({ risks }) {
-  if (!risks || risks.length === 0) {
-    return null
-  }
-
   return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200 flex items-center gap-2">
-          <GitCompareArrows className="h-4 w-4 text-rose-400" />
-          Risk &amp; Contradiction Engine
+    <section className="rounded-lg border border-[#24212C] bg-[#131217] overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-[#24212C] flex items-center justify-between">
+        <h2 className="text-xs font-semibold text-[#F5F3EF]">
+          Scope Risks &amp; Contradictions
         </h2>
-        <span className="font-mono text-[11px] text-rose-300">
-          {risks.length} alert{risks.length > 1 ? 's' : ''}
+        <span className="font-mono text-[10.5px] text-[#F43F5E]">
+          {risks?.length || 0} flagged
         </span>
       </div>
 
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        {risks.map((risk) => {
-          const style = SEVERITY_STYLE[risk.severity] || SEVERITY_STYLE.medium
-          const Icon = style.icon
-          const isContradiction = risk.kind === 'contradiction'
-          return (
-            <div
-              key={risk.id}
-              className={`rounded-xl border p-3.5 space-y-2 ${style.border} ${style.bg}`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2 min-w-0">
-                  <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${style.iconColor}`} />
-                  <h3 className="text-xs font-semibold text-slate-100 leading-snug">
-                    {risk.title}
-                  </h3>
-                </div>
-                <span
-                  className={`shrink-0 rounded border px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide ${style.badge}`}
-                >
-                  {isContradiction ? 'Conflict' : risk.severity}
-                </span>
-              </div>
-
-              <p className="text-[11.5px] text-slate-300 leading-relaxed">{risk.description}</p>
-
-              {risk.evidence_quotes && risk.evidence_quotes.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {risk.evidence_quotes.map((ev, i) => (
-                    <span
-                      key={i}
-                      className="rounded bg-[#0B1220]/90 border border-[#1E293B] px-1.5 py-0.5 font-mono text-[10px] text-slate-300"
-                    >
-                      &ldquo;{ev}&rdquo;
+      {!risks || risks.length === 0 ? (
+        <div className="px-4 py-4 text-xs text-[#9E99A8]">
+          No scope risks or contradictions detected.
+        </div>
+      ) : (
+        <div className="divide-y divide-[#24212C]">
+          {risks.map((risk) => {
+            const meta = SEVERITY_META[risk.severity] || SEVERITY_META.medium
+            const Icon = meta.icon
+            const isContradiction = risk.kind === 'contradiction'
+            return (
+              <div
+                key={risk.id}
+                className="px-4 py-3 hover:bg-[#1A1821]/60 transition-colors space-y-1.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Icon className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${meta.iconColor}`} />
+                    <span className="text-xs font-medium text-[#F5F3EF] leading-snug">
+                      {risk.title}
                     </span>
-                  ))}
+                  </div>
+                  <span
+                    className={`shrink-0 rounded border px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide ${meta.badge}`}
+                  >
+                    {isContradiction ? 'Conflict' : risk.severity}
+                  </span>
                 </div>
-              )}
 
-              <p className="text-[11px] text-slate-400 italic border-t border-white/5 pt-2">
-                Potential impact: {risk.impact_note}
-              </p>
-            </div>
-          )
-        })}
-      </div>
+                <p className="pl-5 text-[11.5px] text-[#9E99A8] leading-relaxed">
+                  {risk.description}
+                </p>
+
+                {risk.evidence_quotes && risk.evidence_quotes.length > 0 && (
+                  <div className="pl-5 flex flex-wrap gap-1 pt-0.5">
+                    {risk.evidence_quotes.map((ev, i) => (
+                      <span
+                        key={i}
+                        className="rounded border border-[#24212C] bg-[#0C0B0E] px-1.5 py-0.5 font-mono text-[10px] text-[#F5F3EF]"
+                      >
+                        &ldquo;{ev}&rdquo;
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <p className="pl-5 text-[11px] text-[#6B6678]">
+                  {risk.impact_note}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

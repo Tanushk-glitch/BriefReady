@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  CheckSquare,
-  FolderKanban,
-  Layers,
-  Plus,
-  Sparkles,
-} from 'lucide-react'
+import { AlertTriangle, ArrowRight, Plus } from 'lucide-react'
 import LeftRail from './components/LeftRail'
-import CenterPane from './components/CenterPane'
-import RightPane from './components/RightPane'
+import TopCommandBar from './components/TopCommandBar'
+import KpiStrip from './components/KpiStrip'
+import SourceTraceView from './components/SourceTraceView'
+import RiskAlertCards from './components/RiskAlertCards'
+import RightIntelligenceSuite from './components/RightIntelligenceSuite'
 import NewProjectModal from './components/NewProjectModal'
 import AuthGate from './components/AuthGate'
 import BrandLogo from './components/BrandLogo'
 import { useAuthBridge } from './hooks/useAuthContext'
 import { createApiClient } from './lib/api'
 import { SAMPLE_REQUESTS } from './lib/constants'
+import { copyToClipboard } from './lib/utils'
 
 export default function App() {
   const { isLoaded, isSignedIn, getToken, devUser, user, clerkEnabled } = useAuthBridge()
@@ -23,14 +20,15 @@ export default function App() {
 
   const [projects, setProjects] = useState([])
   const [activeProject, setActiveProject] = useState(null)
-  const [pipelineStatus, setPipelineStatus] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [savingOverride, setSavingOverride] = useState(false)
   const [savingBrief, setSavingBrief] = useState(false)
   const [exportingFormat, setExportingFormat] = useState(null)
   const [modalState, setModalState] = useState(null) // null | { mode: 'create' | 'reanalyze' }
-  const [mobileTab, setMobileTab] = useState('matrix') // 'projects' | 'matrix' | 'actions'
+  const [activeTab, setActiveTab] = useState('requirements') // 'requirements' | 'questions' | 'brief'
+  const [activeReqId, setActiveReqId] = useState(null)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [toast, setToast] = useState(null) // { type: 'ok' | 'err', message }
 
   const showToast = useCallback((message, type = 'ok') => {
@@ -60,7 +58,8 @@ export default function App() {
       try {
         const doc = await api.getProject(projectId)
         setActiveProject(doc)
-        setMobileTab('matrix')
+        setActiveReqId(null)
+        setMobileSidebarOpen(false)
       } catch (err) {
         showToast(err.message || 'Could not open project', 'err')
       }
@@ -68,11 +67,9 @@ export default function App() {
     [api, showToast]
   )
 
-  // Initial load + reload cleanly when user/dev-account changes (owner_id isolation)
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return
     setActiveProject(null)
-    api.getPipelineStatus().then(setPipelineStatus).catch(() => {})
     loadProjects('').then((list) => {
       if (list.length > 0) {
         selectProject(list[0].id)
@@ -80,7 +77,6 @@ export default function App() {
     })
   }, [isLoaded, isSignedIn, user?.id])
 
-  // Debounced server-side search
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return
     const timer = setTimeout(() => {
@@ -91,7 +87,7 @@ export default function App() {
 
   if (!isLoaded) {
     return (
-      <div className="min-h-screen bg-[#0B1220] flex items-center justify-center text-slate-400 text-xs">
+      <div className="min-h-screen bg-[#0C0B0E] flex items-center justify-center text-[#9E99A8] text-xs">
         Initializing BriefReady workspace…
       </div>
     )
@@ -105,14 +101,15 @@ export default function App() {
     if (modalState?.mode === 'reanalyze' && activeProject) {
       const updated = await api.reanalyzeProject(activeProject.id, payload)
       setActiveProject(updated)
+      setActiveTab('requirements')
       await loadProjects(searchQuery)
       showToast(`Re-analyzed and saved as v${updated.current_version}`)
       return
     }
     const created = await api.createProject(payload)
     setActiveProject(created)
+    setActiveTab('requirements')
     await loadProjects(searchQuery)
-    setMobileTab('matrix')
     showToast(`Brief created: ${created.title}`)
   }
 
@@ -124,6 +121,7 @@ export default function App() {
         raw_request: sample.text,
       })
       setActiveProject(created)
+      setActiveTab('requirements')
       await loadProjects(searchQuery)
       showToast(`Analyzed sample: ${created.title}`)
     } catch (err) {
@@ -157,7 +155,7 @@ export default function App() {
       await loadProjects(searchQuery)
       showToast(
         payload.manual_override
-          ? `Overridden to ${payload.manual_override} (original AI status preserved)`
+          ? `Overridden to ${payload.manual_override} (AI status preserved)`
           : 'Restored original AI classification'
       )
     } catch (err) {
@@ -216,18 +214,50 @@ export default function App() {
     }
   }
 
+  const handleShare = async () => {
+    if (!activeProject) return false
+    const qs = activeProject.clarification_questions || []
+    const summary = [
+      `${activeProject.title} — BriefReady (${activeProject.completeness?.score_pct ?? 0}% Readiness)`,
+      `Confirmed: ${activeProject.completeness?.confirmed_count ?? 0} | Unclear: ${activeProject.completeness?.unclear_count ?? 0} | Missing: ${activeProject.completeness?.missing_count ?? 0}`,
+      '',
+      ...(qs.length > 0
+        ? [
+            'Open Clarification Questions:',
+            ...qs.map((q, i) => `${i + 1}. [${q.priority.toUpperCase()}] ${q.question}`),
+          ]
+        : ['No open clarification questions.']),
+    ].join('\n')
+    const ok = await copyToClipboard(summary)
+    if (ok) {
+      showToast('Copied client brief summary to clipboard')
+    }
+    return ok
+  }
+
+  const handleSelectReqFromTrace = (reqId) => {
+    setActiveTab('requirements')
+    setActiveReqId(reqId)
+    setTimeout(() => {
+      const el = document.getElementById(`req-card-${reqId}`)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }, 60)
+  }
+
   const emptyState = (
-    <main className="h-full overflow-y-auto flex items-center justify-center p-6 bg-[#0B1220]">
-      <div className="max-w-xl w-full rounded-2xl border border-[#1E293B] bg-[#0F172A] p-7 space-y-5 shadow-panel">
+    <div className="flex-1 overflow-y-auto flex items-center justify-center p-6 bg-[#0C0B0E]">
+      <div className="max-w-xl w-full rounded-lg border border-[#24212C] bg-[#131217] p-8 space-y-6">
         <BrandLogo />
         <div className="space-y-2">
-          <h1 className="text-xl font-bold tracking-tight text-white">
+          <h1 className="text-xl font-semibold tracking-tight text-[#F5F3EF]">
             Turn one messy client request into an evidence-backed brief.
           </h1>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Paste an email, RFP note, or Slack message. BriefReady highlights verbatim source
-            spans, flags vague terms and contradictions, generates prioritized clarification
-            questions, and builds a versioned exportable brief — with zero hallucinated scope.
+          <p className="text-xs text-[#9E99A8] leading-relaxed">
+            Paste an email, RFP note, or Slack message. BriefReady maps every requirement
+            verbatim to the client&apos;s words, flags vague terms and contradictions, generates
+            prioritized clarification questions, and exports a clean client brief.
           </p>
         </div>
 
@@ -240,130 +270,131 @@ export default function App() {
           Paste Client Request &amp; Analyze
         </button>
 
-        <div className="space-y-2 pt-2 border-t border-[#1E293B]">
-          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
-            Or launch a live demo brief instantly
+        <div className="space-y-2 pt-3 border-t border-[#24212C]">
+          <p className="text-[10.5px] font-medium uppercase tracking-wider text-[#6B6678]">
+            Or launch a live demo brief
           </p>
-          <div className="grid gap-2">
+          <div className="rounded-md border border-[#24212C] bg-[#0C0B0E] divide-y divide-[#24212C]">
             {SAMPLE_REQUESTS.map((sample) => (
               <button
                 key={sample.label}
                 type="button"
                 onClick={() => handleQuickSampleCreate(sample)}
-                className="flex items-center justify-between gap-2 rounded-lg bg-[#111827] hover:bg-slate-800 border border-[#1E293B] px-3.5 py-2.5 text-left transition-colors"
+                className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-[#1A1821] transition-colors"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-100 truncate">
+                  <div className="text-xs font-medium text-[#F5F3EF] truncate">
                     {sample.title}
                   </div>
-                  <div className="text-[10.5px] text-slate-400">{sample.label}</div>
+                  <div className="text-[10.5px] text-[#9E99A8]">{sample.label}</div>
                 </div>
-                <Sparkles className="h-4 w-4 text-sky-400 shrink-0" />
+                <ArrowRight className="h-3.5 w-3.5 text-[#E07A5F] shrink-0" />
               </button>
             ))}
           </div>
         </div>
       </div>
-    </main>
+    </div>
   )
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#0B1220] text-slate-100 overflow-hidden">
-      {/* Mobile Header + Responsive Tab Switcher */}
-      <div className="lg:hidden border-b border-[#1E293B] bg-[#0F172A] px-3 py-2 space-y-2 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <BrandLogo />
-          <button
-            type="button"
-            onClick={() => setModalState({ mode: 'create' })}
-            className="br-btn-primary py-1.5 px-2.5 text-[11px]"
-          >
-            <Plus className="h-3.5 w-3.5" /> New
-          </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#0B1220] border border-[#1E293B] p-1">
-          {[
-            { id: 'projects', label: 'Projects', icon: FolderKanban },
-            { id: 'matrix', label: 'Scope & Risks', icon: Layers },
-            { id: 'actions', label: 'Questions', icon: CheckSquare },
-          ].map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setMobileTab(id)}
-              className={`flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition-colors ${
-                mobileTab === id
-                  ? 'bg-[#1E293B] text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
+    <div className="h-screen w-full flex bg-[#0C0B0E] text-[#F5F3EF] overflow-hidden">
+      {/* Desktop Left Slim Navigation Rail (200px fixed) */}
+      <div className="hidden lg:block shrink-0 h-full">
+        <LeftRail
+          projects={projects}
+          activeProjectId={activeProject?.id}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onSelectProject={selectProject}
+          onNewProject={() => setModalState({ mode: 'create' })}
+          onDeleteProject={handleDeleteProject}
+          loadingProjects={loadingProjects}
+        />
       </div>
 
-      {/* Three-Column Desktop Command-Center Workspace */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_350px] xl:grid-cols-[285px_minmax(0,1fr)_375px]">
-        {/* Left Rail */}
-        <div className={`${mobileTab === 'projects' ? 'block' : 'hidden'} lg:block min-h-0`}>
-          <LeftRail
-            projects={projects}
-            activeProjectId={activeProject?.id}
-            activeTelemetry={activeProject?.telemetry}
-            pipelineStatus={pipelineStatus}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onSelectProject={selectProject}
-            onNewProject={() => setModalState({ mode: 'create' })}
-            onDeleteProject={handleDeleteProject}
-            loadingProjects={loadingProjects}
+      {/* Mobile / Tablet Collapsible Drawer */}
+      {mobileSidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/70"
+            onClick={() => setMobileSidebarOpen(false)}
           />
-        </div>
-
-        {/* Center Pane */}
-        <div className={`${mobileTab === 'matrix' ? 'block' : 'hidden'} lg:block min-h-0`}>
-          {activeProject ? (
-            <CenterPane
-              project={activeProject}
-              onOverrideRequirement={handleOverrideRequirement}
-              onSaveBrief={handleSaveBrief}
-              onOpenReanalyze={() => setModalState({ mode: 'reanalyze' })}
-              savingOverride={savingOverride}
-              savingBrief={savingBrief}
+          <div className="relative z-10 h-full">
+            <LeftRail
+              projects={projects}
+              activeProjectId={activeProject?.id}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onSelectProject={selectProject}
+              onNewProject={() => {
+                setMobileSidebarOpen(false)
+                setModalState({ mode: 'create' })
+              }}
+              onDeleteProject={handleDeleteProject}
+              loadingProjects={loadingProjects}
+              onCloseMobile={() => setMobileSidebarOpen(false)}
             />
-          ) : (
-            emptyState
-          )}
+          </div>
         </div>
+      )}
 
-        {/* Right Pane */}
-        <div className={`${mobileTab === 'actions' ? 'block' : 'hidden'} lg:block min-h-0`}>
-          {activeProject ? (
-            <RightPane
-              project={activeProject}
-              onToggleDeliverable={handleToggleDeliverable}
-              onAddDeliverable={handleAddDeliverable}
-              onExport={handleExport}
-              exportingFormat={exportingFormat}
-            />
-          ) : (
-            <aside className="hidden lg:flex flex-col h-full bg-[#0F172A] border-l border-[#1E293B] items-center justify-center p-6 text-center">
-              <div className="rounded-xl border border-dashed border-[#1E293B] bg-[#0B1220]/50 p-5 space-y-2 max-w-xs">
-                <CheckSquare className="h-5 w-5 text-slate-500 mx-auto" />
-                <p className="text-xs font-medium text-slate-300">
-                  Clarification &amp; Deliverables
-                </p>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Select or analyze a project to see prioritized clarification questions,
-                  deliverables checklist, and PDF/Markdown exports.
-                </p>
+      {/* Main Content Shell */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <TopCommandBar
+          project={activeProject}
+          activeTab={activeTab}
+          onOpenSidebar={() => setMobileSidebarOpen(true)}
+          onShare={handleShare}
+          onExportPdf={() => handleExport('pdf')}
+          exportingFormat={exportingFormat}
+        />
+
+        {!activeProject ? (
+          emptyState
+        ) : (
+          <main className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col p-4 lg:p-5 gap-4">
+            {/* Top KPI Strip (4 equal-width hairline stat cards) */}
+            <KpiStrip completeness={activeProject.completeness} />
+
+            {/* Main 2-Zone Asymmetric Workspace (42% / 58% split) */}
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[42%_minmax(0,1fr)] gap-4">
+              {/* LEFT ZONE (42%): Source Client Request & Scope Risks */}
+              <div className="min-h-0 lg:overflow-y-auto space-y-4 pr-0 lg:pr-0.5">
+                <SourceTraceView
+                  rawRequest={activeProject.raw_request}
+                  requirements={activeProject.requirements}
+                  vagueTerms={activeProject.vague_terms}
+                  activeReqId={activeReqId}
+                  onSelectReq={handleSelectReqFromTrace}
+                  onOpenReanalyze={() => setModalState({ mode: 'reanalyze' })}
+                />
+
+                <RiskAlertCards risks={activeProject.risks} />
               </div>
-            </aside>
-          )}
-        </div>
+
+              {/* RIGHT ZONE (58%): Tabbed Intelligence & Action Suite */}
+              <div className="min-h-0 flex flex-col">
+                <RightIntelligenceSuite
+                  project={activeProject}
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                  activeReqId={activeReqId}
+                  onSelectReq={setActiveReqId}
+                  onOverrideRequirement={handleOverrideRequirement}
+                  onSaveBrief={handleSaveBrief}
+                  onToggleDeliverable={handleToggleDeliverable}
+                  onAddDeliverable={handleAddDeliverable}
+                  onExport={handleExport}
+                  onShare={handleShare}
+                  savingOverride={savingOverride}
+                  savingBrief={savingBrief}
+                  exportingFormat={exportingFormat}
+                />
+              </div>
+            </div>
+          </main>
+        )}
       </div>
 
       {/* Create / Re-Analyze Modal */}
@@ -385,13 +416,13 @@ export default function App() {
       {/* Subtle Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-xl ${
+          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium ${
             toast.type === 'err'
-              ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
-              : 'bg-[#0F172A]/95 border-sky-500/40 text-slate-100'
+              ? 'bg-[#131217] border-[#F43F5E]/50 text-[#F43F5E]'
+              : 'bg-[#131217] border-[#E07A5F]/45 text-[#F5F3EF]'
           }`}
         >
-          {toast.type === 'err' && <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />}
+          {toast.type === 'err' && <AlertTriangle className="h-3.5 w-3.5 text-[#F43F5E]" />}
           {toast.message}
         </div>
       )}

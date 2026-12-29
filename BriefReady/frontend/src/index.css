@@ -4,10 +4,14 @@
 
 :root {
   color-scheme: dark;
-  --br-bg: #0b1220;
-  --br-surface: #0f172a;
-  --br-surface-alt: #111827;
-  --br-border: #1e293b;
+  --br-bg: #0c0b0e;
+  --br-panel: #131217;
+  --br-hover: #1a1821;
+  --br-border: #24212c;
+  --br-text: #f5f3ef;
+  --br-muted: #9e99a8;
+  --br-copper: #e07a5f;
+  --br-amethyst: #a78bfa;
 }
 
 * {
@@ -19,45 +23,56 @@ body,
 #root {
   height: 100%;
   background-color: var(--br-bg);
+  color: var(--br-text);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
-/* Crisp dark scrollbars matching slate command-center */
+/* Minimal hairline scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b1220;
+  background: #0c0b0e;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #24212c;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #363142;
+}
+
+@keyframes brRowPulse {
+  0% {
+    background-color: rgba(224, 122, 95, 0.16);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.br-row-pulse {
+  animation: brRowPulse 1.4s ease-out;
 }
 
 @layer utilities {
   .br-panel {
-    @apply bg-[#0F172A] border border-[#1E293B] rounded-xl;
-  }
-
-  .br-card {
-    @apply bg-[#111827] border border-[#1E293B] rounded-lg;
+    @apply bg-[#131217] border border-[#24212C] rounded-lg;
   }
 
   .br-input {
-    @apply w-full bg-[#0B1220] border border-[#1E293B] rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500/70 focus:ring-1 focus:ring-sky-500/40 transition-colors;
+    @apply w-full bg-[#0C0B0E] border border-[#24212C] rounded-md px-3 py-2 text-xs text-[#F5F3EF] placeholder-[#6B6678] focus:outline-none focus:border-[#E07A5F]/75 transition-colors;
   }
 
   .br-btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-slate-950 font-semibold text-xs px-3 py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-[#E07A5F] hover:bg-[#EA8C72] active:bg-[#CE684E] text-[#140B08] font-semibold text-xs px-3 py-1.5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed;
   }
 
   .br-btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#111827] hover:bg-slate-800 border border-[#1E293B] text-slate-200 font-medium text-xs px-3 py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-[#131217] hover:bg-[#1A1821] border border-[#24212C] text-[#F5F3EF] font-medium text-xs px-3 py-1.5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed;
   }
 }
