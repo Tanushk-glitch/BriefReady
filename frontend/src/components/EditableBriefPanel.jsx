@@ -1,23 +1,36 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronUp, History, Save } from 'lucide-react'
-import { formatDateTime } from '../lib/utils'
+import { FileCode2, FileDown, Save } from 'lucide-react'
 
-const FIELDS = [
-  { key: 'title', label: 'Brief Title', multiline: false },
-  { key: 'executive_summary', label: 'Executive Summary', multiline: true },
-  { key: 'target_audience', label: 'Target Audience & Roles', multiline: true },
-  { key: 'timeline_summary', label: 'Timeline & Milestones', multiline: true },
-  { key: 'budget_summary', label: 'Budget & Engagement Model', multiline: true },
-  { key: 'technical_notes', label: 'Technical & Integration Notes', multiline: true },
-  { key: 'constraints_and_assumptions', label: 'Constraints & Assumptions', multiline: true },
-  { key: 'out_of_scope', label: 'Out of Scope / Deferred', multiline: true },
+const BRIEF_SECTIONS = [
+  { key: 'title', label: 'Project brief title', multiline: false, span2: true },
+  { key: 'executive_summary', label: 'Project overview', multiline: true, span2: true, rows: 3 },
+  { key: 'objectives', label: 'Objectives', multiline: true, span2: false, rows: 2 },
+  { key: 'scope_summary', label: 'Confirmed scope', multiline: true, span2: false, rows: 2 },
+  { key: 'target_audience', label: 'Target audience & user roles', multiline: true, span2: false, rows: 2 },
+  { key: 'timeline_summary', label: 'Timeline & deadlines', multiline: true, span2: false, rows: 2 },
+  { key: 'budget_summary', label: 'Budget & engagement model', multiline: true, span2: false, rows: 2 },
+  { key: 'technical_notes', label: 'Technical & integration notes', multiline: true, span2: false, rows: 2 },
+  { key: 'responsibilities', label: 'Responsibilities (who provides what)', multiline: true, span2: false, rows: 2 },
+  { key: 'dependencies', label: 'Dependencies & prerequisites', multiline: true, span2: false, rows: 2 },
+  { key: 'constraints_and_assumptions', label: 'Constraints & items needing confirmation', multiline: true, span2: false, rows: 2 },
+  { key: 'out_of_scope', label: 'Out of scope / deferred to later phases', multiline: true, span2: false, rows: 2 },
 ]
 
-export default function EditableBriefPanel({ project, onSaveBrief, saving }) {
+function isTbc(val) {
+  return !val || /to be confirmed/i.test(val)
+}
+
+export default function EditableBriefPanel({
+  project,
+  onSaveBrief,
+  onExport,
+  saving,
+  exportingFormat,
+  readOnly = false,
+}) {
   const [draft, setDraft] = useState(project.brief)
   const [clientName, setClientName] = useState(project.client_name || '')
   const [changeSummary, setChangeSummary] = useState('')
-  const [showHistory, setShowHistory] = useState(false)
   const [dirty, setDirty] = useState(false)
 
   useEffect(() => {
@@ -26,7 +39,7 @@ export default function EditableBriefPanel({ project, onSaveBrief, saving }) {
     setDirty(false)
   }, [project.id, project.current_version])
 
-  const handleFieldChange = (key, value) => {
+  const handleChange = (key, value) => {
     setDraft((prev) => ({ ...prev, [key]: value }))
     setDirty(true)
   }
@@ -37,123 +50,142 @@ export default function EditableBriefPanel({ project, onSaveBrief, saving }) {
       title: draft.title,
       client_name: clientName,
       brief: draft,
-      change_summary: changeSummary.trim() || 'Edited project brief details',
+      change_summary: changeSummary.trim() || 'Updated structured project brief',
       save_version: true,
     })
     setChangeSummary('')
     setDirty(false)
   }
 
+  const missingReqs = (project.requirements || []).filter(
+    (r) => (r.manual_override || r.ai_status) === 'missing'
+  )
+
   return (
-    <section className="br-panel p-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-            Editable Project Brief
-          </h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Version <span className="font-mono text-slate-300">v{project.current_version}</span> ·
-            Saved to workspace history on each update
+    <div className="space-y-5">
+      <div className="br-card rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <h2 className="text-base font-bold text-[#302B46]">Structured project brief</h2>
+          <p className="text-sm text-[#777087]">
+            Version <span className="font-mono font-semibold text-[#4A317A]">v{project.current_version}</span> ·
+            Fields needing client input remain flagged &ldquo;To be confirmed.&rdquo;
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowHistory((s) => !s)}
-          className="br-btn-secondary py-1.5 text-[11px]"
-        >
-          <History className="h-3.5 w-3.5 text-sky-400" />
-          History ({project.versions?.length || 1})
-          {showHistory ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={!!exportingFormat}
+            onClick={() => onExport('markdown')}
+            className="br-btn-secondary py-2 text-xs"
+          >
+            <FileCode2 className="h-4 w-4 text-[#6B4CB0]" />
+            {exportingFormat === 'markdown' ? 'Exporting…' : 'Export Markdown'}
+          </button>
+          <button
+            type="button"
+            disabled={!!exportingFormat}
+            onClick={() => onExport('pdf')}
+            className="br-btn-primary py-2 text-xs"
+          >
+            <FileDown className="h-4 w-4 text-[#F4BBD0]" />
+            {exportingFormat === 'pdf' ? 'Exporting…' : 'Export PDF'}
+          </button>
+        </div>
       </div>
 
-      {showHistory && project.versions && project.versions.length > 0 && (
-        <div className="rounded-lg bg-[#0B1220] border border-[#1E293B] divide-y divide-[#1E293B] max-h-48 overflow-y-auto">
-          {project.versions.map((ver) => (
-            <div key={ver.version} className="px-3 py-2 flex items-start justify-between gap-3 text-[11px]">
-              <div className="min-w-0">
-                <div className="font-medium text-slate-200">
-                  <span className="font-mono text-sky-300 mr-1.5">v{ver.version}</span>
-                  {ver.change_summary}
-                </div>
-                <div className="text-[10px] text-slate-500 mt-0.5">
-                  {ver.saved_by} · {formatDateTime(ver.saved_at)}
-                </div>
-              </div>
-              <div className="shrink-0 font-mono text-[10px] text-slate-400">
-                <span className="text-emerald-400">{ver.confirmed_count}C</span>{' '}
-                <span className="text-amber-400">{ver.unclear_count}U</span>{' '}
-                <span className="text-rose-400">{ver.missing_count}M</span>
-              </div>
-            </div>
-          ))}
+      {missingReqs.length > 0 && (
+        <div className="rounded-3xl border border-[#F0B4CA] bg-[#FDF0F5] p-5 space-y-2">
+          <h3 className="text-sm font-bold text-[#611D38]">
+            Items still requiring confirmation ({missingReqs.length})
+          </h3>
+          <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[#7D2949]">
+            {missingReqs.map((r) => (
+              <li key={r.id}>
+                <strong>{r.title}</strong> — To be confirmed
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-3">
-        <div>
-          <label className="block text-[11px] font-medium text-slate-400 mb-1">
-            Client Name
+      <form onSubmit={handleSave} className="br-card rounded-3xl p-5 sm:p-6 space-y-5">
+        <div className="max-w-md space-y-1.5">
+          <label htmlFor="brief-client" className="block text-sm font-semibold text-[#302B46]">
+            Client name
           </label>
           <input
+            id="brief-client"
             type="text"
+            disabled={readOnly}
             value={clientName}
             onChange={(e) => {
               setClientName(e.target.value)
               setDirty(true)
             }}
             placeholder="e.g., Northstar Ops"
-            className="br-input py-1.5 text-xs"
+            className="br-input"
           />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          {FIELDS.map((field) => (
-            <div
-              key={field.key}
-              className={field.key === 'executive_summary' || field.key === 'title' ? 'sm:col-span-2' : ''}
-            >
-              <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                {field.label}
-              </label>
-              {field.multiline ? (
-                <textarea
-                  rows={2}
-                  value={draft?.[field.key] || ''}
-                  onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                  className="br-input py-1.5 text-xs leading-relaxed resize-y"
-                />
-              ) : (
-                <input
-                  type="text"
-                  value={draft?.[field.key] || ''}
-                  onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                  className="br-input py-1.5 text-xs"
-                />
-              )}
-            </div>
-          ))}
+        <div className="grid sm:grid-cols-2 gap-4">
+          {BRIEF_SECTIONS.map((field) => {
+            const val = draft?.[field.key] || ''
+            const tbc = field.key !== 'title' && field.key !== 'executive_summary' && isTbc(val)
+            return (
+              <div key={field.key} className={field.span2 ? 'sm:col-span-2 space-y-1.5' : 'space-y-1.5'}>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor={`brief-${field.key}`} className="text-sm font-semibold text-[#302B46]">
+                    {field.label}
+                  </label>
+                  {tbc && (
+                    <span className="rounded-full border border-[#F7C5AE] bg-[#FFF1EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#7C3A20]">
+                      To be confirmed
+                    </span>
+                  )}
+                </div>
+                {field.multiline ? (
+                  <textarea
+                    id={`brief-${field.key}`}
+                    rows={field.rows || 2}
+                    disabled={readOnly}
+                    value={val}
+                    onChange={(e) => handleChange(field.key, e.target.value)}
+                    className={`br-input leading-relaxed resize-y ${
+                      tbc ? 'border-[#F7C5AE] bg-[#FFF1EA]/45' : ''
+                    }`}
+                  />
+                ) : (
+                  <input
+                    id={`brief-${field.key}`}
+                    type="text"
+                    disabled={readOnly}
+                    value={val}
+                    onChange={(e) => handleChange(field.key, e.target.value)}
+                    className="br-input"
+                  />
+                )}
+              </div>
+            )
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#1E293B]">
-          <input
-            type="text"
-            value={changeSummary}
-            onChange={(e) => setChangeSummary(e.target.value)}
-            placeholder="Version note (e.g., Locked budget after discovery call)…"
-            className="br-input py-1.5 text-xs flex-1 min-w-[180px]"
-          />
-          <button
-            type="submit"
-            disabled={saving || !dirty}
-            className="br-btn-primary py-2 px-4 text-xs"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? 'Saving…' : `Save v${project.current_version + 1}`}
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="pt-4 border-t border-[#EAE4F2] flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <input
+              type="text"
+              value={changeSummary}
+              onChange={(e) => setChangeSummary(e.target.value)}
+              placeholder="Optional note for history (e.g., Locked budget after client call)"
+              className="br-input flex-1"
+            />
+            <button type="submit" disabled={saving || !dirty} className="br-btn-accent shrink-0">
+              <Save className="h-4 w-4" />
+              {saving ? 'Saving…' : `Save version v${project.current_version + 1}`}
+            </button>
+          </div>
+        )}
       </form>
-    </section>
+    </div>
   )
 }

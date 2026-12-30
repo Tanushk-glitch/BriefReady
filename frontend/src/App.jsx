@@ -1,37 +1,55 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  CheckSquare,
-  FolderKanban,
-  Layers,
-  Plus,
-  Sparkles,
-} from 'lucide-react'
-import LeftRail from './components/LeftRail'
-import CenterPane from './components/CenterPane'
-import RightPane from './components/RightPane'
-import NewProjectModal from './components/NewProjectModal'
+import { AlertCircle, CheckCircle2, Menu, Sparkles } from 'lucide-react'
+import LandingPage from './components/LandingPage'
 import AuthGate from './components/AuthGate'
+import AppSidebar from './components/AppSidebar'
 import BrandLogo from './components/BrandLogo'
+import DashboardView from './components/DashboardView'
+import CreateProjectFlow from './components/CreateProjectFlow'
+import ProjectWorkspace from './components/ProjectWorkspace'
+import SettingsView from './components/SettingsView'
+import ConfirmDialog from './components/ConfirmDialog'
+import { ProjectSkeleton } from './components/Skeletons'
 import { useAuthBridge } from './hooks/useAuthContext'
 import { createApiClient } from './lib/api'
-import { SAMPLE_REQUESTS } from './lib/constants'
 
 export default function App() {
-  const { isLoaded, isSignedIn, getToken, devUser, user, clerkEnabled } = useAuthBridge()
-  const api = useMemo(() => createApiClient({ getToken, devUser }), [getToken, devUser])
+  const {
+    isLoaded,
+    isSignedIn,
+    isDemo,
+    demoToken,
+    demoLoading,
+    getToken,
+    devUser,
+    user,
+    startDemoSession,
+    exitDemoSession,
+    signOut,
+  } = useAuthBridge()
 
+  const api = useMemo(
+    () => createApiClient({ getToken, devUser, demoToken }),
+    [getToken, devUser, demoToken]
+  )
+
+  const [publicScreen, setPublicScreen] = useState('landing')
+  const [demoError, setDemoError] = useState('')
+
+  const [activeView, setActiveView] = useState('overview')
+  const [projectTab, setProjectTab] = useState('overview')
   const [projects, setProjects] = useState([])
   const [activeProject, setActiveProject] = useState(null)
-  const [pipelineStatus, setPipelineStatus] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [loadingProjects, setLoadingProjects] = useState(false)
+  const [loadingProject, setLoadingProject] = useState(false)
   const [savingOverride, setSavingOverride] = useState(false)
   const [savingBrief, setSavingBrief] = useState(false)
   const [exportingFormat, setExportingFormat] = useState(null)
-  const [modalState, setModalState] = useState(null) // null | { mode: 'create' | 'reanalyze' }
-  const [mobileTab, setMobileTab] = useState('matrix') // 'projects' | 'matrix' | 'actions'
-  const [toast, setToast] = useState(null) // { type: 'ok' | 'err', message }
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [toast, setToast] = useState(null)
 
   const showToast = useCallback((message, type = 'ok') => {
     setToast({ message, type })
@@ -46,41 +64,46 @@ export default function App() {
         setProjects(list)
         return list
       } catch (err) {
-        showToast(err.message || 'Could not load projects', 'err')
+        if (err.status === 401 && isDemo) {
+          exitDemoSession()
+          setPublicScreen('landing')
+          setDemoError('Your demo session expired. Click Try Demo to open a fresh workspace.')
+        } else {
+          showToast(err.message || 'Could not load projects', 'err')
+        }
         return []
       } finally {
         setLoadingProjects(false)
       }
     },
-    [api, showToast]
+    [api, isDemo, exitDemoSession, showToast]
   )
 
-  const selectProject = useCallback(
-    async (projectId) => {
+  const openProject = useCallback(
+    async (projectId, initialTab = 'overview') => {
+      setActiveView('project')
+      setProjectTab(initialTab)
+      setLoadingProject(true)
       try {
         const doc = await api.getProject(projectId)
         setActiveProject(doc)
-        setMobileTab('matrix')
       } catch (err) {
         showToast(err.message || 'Could not open project', 'err')
+        setActiveView('overview')
+      } finally {
+        setLoadingProject(false)
       }
     },
     [api, showToast]
   )
 
-  // Initial load + reload cleanly when user/dev-account changes (owner_id isolation)
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return
     setActiveProject(null)
-    api.getPipelineStatus().then(setPipelineStatus).catch(() => {})
-    loadProjects('').then((list) => {
-      if (list.length > 0) {
-        selectProject(list[0].id)
-      }
-    })
-  }, [isLoaded, isSignedIn, user?.id])
+    setActiveView('overview')
+    loadProjects('')
+  }, [isLoaded, isSignedIn, user?.id, isDemo])
 
-  // Debounced server-side search
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return
     const timer = setTimeout(() => {
@@ -89,62 +112,98 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [searchQuery])
 
+  const handleTryDemo = async () => {
+    setDemoError('')
+    try {
+      await startDemoSession()
+      setActiveView('overview')
+      showToast('Opened read-only demo workspace')
+    } catch (err) {
+      setDemoError(err?.message || 'Could not start demo session. Is the backend running?')
+    }
+  }
+
+  const handleSignOutClick = async () => {
+    if (isDemo) {
+      exitDemoSession()
+      setActiveProject(null)
+      setProjects([])
+      setPublicScreen('sign-in')
+      return
+    }
+    await signOut()
+    setActiveProject(null)
+    setProjects([])
+    setPublicScreen('landing')
+  }
+
   if (!isLoaded) {
     return (
-      <div className="min-h-screen bg-[#0B1220] flex items-center justify-center text-slate-400 text-xs">
-        Initializing BriefReady workspace…
+      <div className="min-h-screen br-pastel-canvas flex flex-col items-center justify-center gap-3 text-sm font-medium text-[#302B46]">
+        <BrandLogo />
+        <span>Loading BriefReady…</span>
       </div>
     )
   }
 
-  if (clerkEnabled && !isSignedIn) {
-    return <AuthGate />
+  if (!isSignedIn) {
+    if (publicScreen === 'sign-in' || publicScreen === 'sign-up') {
+      return (
+        <AuthGate
+          mode={publicScreen}
+          onSwitchMode={setPublicScreen}
+          onBackHome={() => setPublicScreen('landing')}
+          onTryDemo={handleTryDemo}
+          demoLoading={demoLoading}
+          demoError={demoError}
+        />
+      )
+    }
+    return (
+      <LandingPage
+        onGetStarted={() => setPublicScreen('sign-up')}
+        onSignIn={() => setPublicScreen('sign-in')}
+        onTryDemo={handleTryDemo}
+        demoLoading={demoLoading}
+        demoError={demoError}
+      />
+    )
   }
 
   const handleCreateOrReanalyze = async (payload) => {
-    if (modalState?.mode === 'reanalyze' && activeProject) {
+    if (activeView === 'reanalyze' && activeProject) {
       const updated = await api.reanalyzeProject(activeProject.id, payload)
       setActiveProject(updated)
+      setActiveView('project')
+      setProjectTab('analysis')
       await loadProjects(searchQuery)
       showToast(`Re-analyzed and saved as v${updated.current_version}`)
       return
     }
     const created = await api.createProject(payload)
     setActiveProject(created)
+    setActiveView('project')
+    setProjectTab('overview')
     await loadProjects(searchQuery)
-    setMobileTab('matrix')
-    showToast(`Brief created: ${created.title}`)
+    showToast(`Created brief: ${created.title}`)
   }
 
-  const handleQuickSampleCreate = async (sample) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
     try {
-      const created = await api.createProject({
-        title: sample.title,
-        client_name: sample.client,
-        raw_request: sample.text,
-      })
-      setActiveProject(created)
-      await loadProjects(searchQuery)
-      showToast(`Analyzed sample: ${created.title}`)
-    } catch (err) {
-      showToast(err.message || 'Could not analyze sample', 'err')
-    }
-  }
-
-  const handleDeleteProject = async (id, title) => {
-    try {
-      await api.deleteProject(id)
-      const list = await loadProjects(searchQuery)
-      if (activeProject?.id === id) {
-        if (list.length > 0) {
-          selectProject(list[0].id)
-        } else {
-          setActiveProject(null)
-        }
+      await api.deleteProject(deleteTarget.id)
+      if (activeProject?.id === deleteTarget.id) {
+        setActiveProject(null)
+        setActiveView('overview')
       }
-      showToast(`Deleted "${title}"`)
+      await loadProjects(searchQuery)
+      showToast(`Deleted "${deleteTarget.title}"`)
+      setDeleteTarget(null)
     } catch (err) {
-      showToast(err.message || 'Delete failed', 'err')
+      showToast(err.message || 'Could not delete project', 'err')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -157,13 +216,24 @@ export default function App() {
       await loadProjects(searchQuery)
       showToast(
         payload.manual_override
-          ? `Overridden to ${payload.manual_override} (original AI status preserved)`
-          : 'Restored original AI classification'
+          ? 'Updated requirement status (original preserved)'
+          : 'Restored original status'
       )
     } catch (err) {
-      showToast(err.message || 'Override failed', 'err')
+      showToast(err.message || 'Could not update requirement', 'err')
     } finally {
       setSavingOverride(false)
+    }
+  }
+
+  const handleSaveAnswer = async (questionId, payload) => {
+    if (!activeProject) return
+    try {
+      const updated = await api.answerQuestion(activeProject.id, questionId, payload)
+      setActiveProject(updated)
+      showToast(payload.answered ? 'Question marked answered' : 'Question reopened')
+    } catch (err) {
+      showToast(err.message || 'Could not save answer', 'err')
     }
   }
 
@@ -197,9 +267,31 @@ export default function App() {
     try {
       const updated = await api.addDeliverable(activeProject.id, payload)
       setActiveProject(updated)
-      showToast('Added deliverable item')
+      showToast('Added deliverable')
     } catch (err) {
       showToast(err.message || 'Could not add deliverable', 'err')
+    }
+  }
+
+  const handleUpdateDeliverable = async (delId, payload) => {
+    if (!activeProject) return
+    try {
+      const updated = await api.updateDeliverable(activeProject.id, delId, payload)
+      setActiveProject(updated)
+      showToast('Updated deliverable')
+    } catch (err) {
+      showToast(err.message || 'Could not update deliverable', 'err')
+    }
+  }
+
+  const handleDeleteDeliverable = async (delId) => {
+    if (!activeProject) return
+    try {
+      const updated = await api.deleteDeliverable(activeProject.id, delId)
+      setActiveProject(updated)
+      showToast('Removed deliverable')
+    } catch (err) {
+      showToast(err.message || 'Could not remove deliverable', 'err')
     }
   }
 
@@ -216,183 +308,176 @@ export default function App() {
     }
   }
 
-  const emptyState = (
-    <main className="h-full overflow-y-auto flex items-center justify-center p-6 bg-[#0B1220]">
-      <div className="max-w-xl w-full rounded-2xl border border-[#1E293B] bg-[#0F172A] p-7 space-y-5 shadow-panel">
-        <BrandLogo />
-        <div className="space-y-2">
-          <h1 className="text-xl font-bold tracking-tight text-white">
-            Turn one messy client request into an evidence-backed brief.
-          </h1>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Paste an email, RFP note, or Slack message. BriefReady highlights verbatim source
-            spans, flags vague terms and contradictions, generates prioritized clarification
-            questions, and builds a versioned exportable brief — with zero hallucinated scope.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setModalState({ mode: 'create' })}
-          className="br-btn-primary w-full py-2.5 text-xs"
-        >
-          <Plus className="h-4 w-4" strokeWidth={2.5} />
-          Paste Client Request &amp; Analyze
-        </button>
-
-        <div className="space-y-2 pt-2 border-t border-[#1E293B]">
-          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
-            Or launch a live demo brief instantly
-          </p>
-          <div className="grid gap-2">
-            {SAMPLE_REQUESTS.map((sample) => (
-              <button
-                key={sample.label}
-                type="button"
-                onClick={() => handleQuickSampleCreate(sample)}
-                className="flex items-center justify-between gap-2 rounded-lg bg-[#111827] hover:bg-slate-800 border border-[#1E293B] px-3.5 py-2.5 text-left transition-colors"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-100 truncate">
-                    {sample.title}
-                  </div>
-                  <div className="text-[10.5px] text-slate-400">{sample.label}</div>
-                </div>
-                <Sparkles className="h-4 w-4 text-sky-400 shrink-0" />
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </main>
-  )
+  const handleSidebarNavigate = (view) => {
+    setActiveView(view)
+    if (view !== 'project') setActiveProject(null)
+  }
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#0B1220] text-slate-100 overflow-hidden">
-      {/* Mobile Header + Responsive Tab Switcher */}
-      <div className="lg:hidden border-b border-[#1E293B] bg-[#0F172A] px-3 py-2 space-y-2 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <BrandLogo />
+    <div className="min-h-screen flex br-pastel-canvas text-[#302B46]">
+      {/* Desktop Frosted White Sidebar */}
+      <div className="hidden lg:block sticky top-0 h-screen shrink-0">
+        <AppSidebar
+          activeView={activeView}
+          projectCount={projects.length}
+          onNavigate={handleSidebarNavigate}
+          onSignOutClick={handleSignOutClick}
+        />
+      </div>
+
+      {/* Mobile Slide-Over Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-[#302B46]/35 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="relative z-10 h-full">
+            <AppSidebar
+              activeView={activeView}
+              projectCount={projects.length}
+              onNavigate={handleSidebarNavigate}
+              onCloseMobile={() => setMobileMenuOpen(false)}
+              onSignOutClick={handleSignOutClick}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Mobile Header */}
+        <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/90 backdrop-blur border-b border-[#EAE4F2] px-4 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setModalState({ mode: 'create' })}
-            className="br-btn-primary py-1.5 px-2.5 text-[11px]"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            className="p-2 rounded-full text-[#302B46] hover:bg-[#FDF0F5]"
           >
-            <Plus className="h-3.5 w-3.5" /> New
+            <Menu className="h-5 w-5" />
           </button>
-        </div>
+          <BrandLogo />
+          <div className="w-9" />
+        </header>
 
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#0B1220] border border-[#1E293B] p-1">
-          {[
-            { id: 'projects', label: 'Projects', icon: FolderKanban },
-            { id: 'matrix', label: 'Scope & Risks', icon: Layers },
-            { id: 'actions', label: 'Questions', icon: CheckSquare },
-          ].map(({ id, label, icon: Icon }) => (
+        {/* Global Demo Banner (Lavender) */}
+        {isDemo && (
+          <div className="bg-gradient-to-r from-[#F4EFFC] via-[#FDF0F5] to-[#EFF5FD] border-b border-[#DCCCF5] px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#4A317A]">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Sparkles className="h-4 w-4 text-[#6B4CB0]" />
+              <strong>DEMO MODE:</strong> Exploring a read-only sample workspace isolated from real user accounts.
+            </span>
             <button
-              key={id}
               type="button"
-              onClick={() => setMobileTab(id)}
-              className={`flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition-colors ${
-                mobileTab === id
-                  ? 'bg-[#1E293B] text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              onClick={handleSignOutClick}
+              className="font-bold text-[#302B46] underline underline-offset-2 hover:text-[#4A317A]"
             >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
+              Sign in to save your own
             </button>
-          ))}
-        </div>
+          </div>
+        )}
+
+        <main className="flex-1 min-w-0">
+          {(activeView === 'overview' || activeView === 'projects') && (
+            <DashboardView
+              user={user}
+              isDemo={isDemo}
+              projects={projects}
+              loading={loadingProjects}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onOpenProject={(id) => openProject(id, 'overview')}
+              onCreateProject={() => setActiveView('create')}
+              onDeleteRequest={(proj) => setDeleteTarget({ id: proj.id, title: proj.title })}
+              showAllMode={activeView === 'projects'}
+            />
+          )}
+
+          {activeView === 'create' && (
+            <CreateProjectFlow
+              mode="create"
+              onCancel={() => setActiveView('overview')}
+              onSubmit={handleCreateOrReanalyze}
+            />
+          )}
+
+          {activeView === 'reanalyze' && activeProject && (
+            <CreateProjectFlow
+              mode="reanalyze"
+              initialTitle={activeProject.title}
+              initialClient={activeProject.client_name}
+              initialRequest={activeProject.raw_request}
+              onCancel={() => setActiveView('project')}
+              onSubmit={handleCreateOrReanalyze}
+            />
+          )}
+
+          {activeView === 'project' && (
+            loadingProject || !activeProject ? (
+              <ProjectSkeleton />
+            ) : (
+              <ProjectWorkspace
+                project={activeProject}
+                activeTab={projectTab}
+                onTabChange={setProjectTab}
+                isDemo={isDemo}
+                onBack={() => {
+                  setActiveProject(null)
+                  setActiveView('projects')
+                }}
+                onOpenReanalyze={() => setActiveView('reanalyze')}
+                onDeleteRequest={() =>
+                  setDeleteTarget({ id: activeProject.id, title: activeProject.title })
+                }
+                onOverrideRequirement={handleOverrideRequirement}
+                onSaveAnswer={handleSaveAnswer}
+                onSaveBrief={handleSaveBrief}
+                onToggleDeliverable={handleToggleDeliverable}
+                onAddDeliverable={handleAddDeliverable}
+                onUpdateDeliverable={handleUpdateDeliverable}
+                onDeleteDeliverable={handleDeleteDeliverable}
+                onExport={handleExport}
+                savingOverride={savingOverride}
+                savingBrief={savingBrief}
+                exportingFormat={exportingFormat}
+              />
+            )
+          )}
+
+          {activeView === 'settings' && (
+            <SettingsView api={api} onSignOut={handleSignOutClick} />
+          )}
+        </main>
       </div>
 
-      {/* Three-Column Desktop Command-Center Workspace */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_350px] xl:grid-cols-[285px_minmax(0,1fr)_375px]">
-        {/* Left Rail */}
-        <div className={`${mobileTab === 'projects' ? 'block' : 'hidden'} lg:block min-h-0`}>
-          <LeftRail
-            projects={projects}
-            activeProjectId={activeProject?.id}
-            activeTelemetry={activeProject?.telemetry}
-            pipelineStatus={pipelineStatus}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onSelectProject={selectProject}
-            onNewProject={() => setModalState({ mode: 'create' })}
-            onDeleteProject={handleDeleteProject}
-            loadingProjects={loadingProjects}
-          />
-        </div>
-
-        {/* Center Pane */}
-        <div className={`${mobileTab === 'matrix' ? 'block' : 'hidden'} lg:block min-h-0`}>
-          {activeProject ? (
-            <CenterPane
-              project={activeProject}
-              onOverrideRequirement={handleOverrideRequirement}
-              onSaveBrief={handleSaveBrief}
-              onOpenReanalyze={() => setModalState({ mode: 'reanalyze' })}
-              savingOverride={savingOverride}
-              savingBrief={savingBrief}
-            />
-          ) : (
-            emptyState
-          )}
-        </div>
-
-        {/* Right Pane */}
-        <div className={`${mobileTab === 'actions' ? 'block' : 'hidden'} lg:block min-h-0`}>
-          {activeProject ? (
-            <RightPane
-              project={activeProject}
-              onToggleDeliverable={handleToggleDeliverable}
-              onAddDeliverable={handleAddDeliverable}
-              onExport={handleExport}
-              exportingFormat={exportingFormat}
-            />
-          ) : (
-            <aside className="hidden lg:flex flex-col h-full bg-[#0F172A] border-l border-[#1E293B] items-center justify-center p-6 text-center">
-              <div className="rounded-xl border border-dashed border-[#1E293B] bg-[#0B1220]/50 p-5 space-y-2 max-w-xs">
-                <CheckSquare className="h-5 w-5 text-slate-500 mx-auto" />
-                <p className="text-xs font-medium text-slate-300">
-                  Clarification &amp; Deliverables
-                </p>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Select or analyze a project to see prioritized clarification questions,
-                  deliverables checklist, and PDF/Markdown exports.
-                </p>
-              </div>
-            </aside>
-          )}
-        </div>
-      </div>
-
-      {/* Create / Re-Analyze Modal */}
-      {modalState && (
-        <NewProjectModal
-          mode={modalState.mode}
-          initialTitle={modalState.mode === 'reanalyze' ? activeProject?.title || '' : ''}
-          initialClient={
-            modalState.mode === 'reanalyze' ? activeProject?.client_name || '' : ''
-          }
-          initialRequest={
-            modalState.mode === 'reanalyze' ? activeProject?.raw_request || '' : ''
-          }
-          onClose={() => setModalState(null)}
-          onSubmit={handleCreateOrReanalyze}
+      {/* Delete Project Confirmation Dialog */}
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete project?"
+          description={`"${deleteTarget.title}" and all its requirements, notes, versions, and deliverables will be permanently removed from your workspace.`}
+          confirmLabel="Delete project"
+          busy={deleting}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
         />
       )}
 
-      {/* Subtle Toast Notification */}
+      {/* Toast Feedback */}
       {toast && (
         <div
-          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-xl ${
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full border px-5 py-3 text-sm font-semibold shadow-elevated br-fade-in ${
             toast.type === 'err'
-              ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
-              : 'bg-[#0F172A]/95 border-sky-500/40 text-slate-100'
+              ? 'border-[#F0B4CA] bg-[#FDF0F5] text-[#7D2949]'
+              : 'border-[#302B46] bg-[#302B46] text-white'
           }`}
         >
-          {toast.type === 'err' && <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />}
-          {toast.message}
+          {toast.type === 'err' ? (
+            <AlertCircle className="h-4 w-4 text-[#C95C84] shrink-0" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 text-[#CDEBDD] shrink-0" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
     </div>

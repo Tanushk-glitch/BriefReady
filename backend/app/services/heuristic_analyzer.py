@@ -118,6 +118,12 @@ _VAGUE_TERM_RULES: List[Tuple[str, str, str, str]] = [
         "Might increase admin panel and data-model complexity.",
         "Which exact settings, workflows, or content blocks must your team edit without a developer?",
     ),
+    (
+        "clunky",
+        "Subjective UX complaint without specifying which interactions, layouts, or steps feel slow or awkward.",
+        "May lead to misaligned UX expectations during design review.",
+        "Which specific user flows or UI patterns do you want to avoid so the experience feels smooth?",
+    ),
 ]
 
 _CONCRETE_DATE_RE = re.compile(
@@ -419,7 +425,7 @@ def _detect_risks_and_contradictions(
     aggressive_time = bool(re.search(r"\b(asap|urgent|immediately|next week|few days|1 week|2 weeks|two weeks)\b", lower))
     complex_scope_terms = [
         t for t in ("ios", "android", "mobile app", "payment", "stripe", "marketplace", "ai", "chatbot", "crm", "erp", "dashboard", "admin", "multi-tenant", "analytics", "subscription")
-        if t in lower
+        if re.search(rf"\b{re.escape(t)}\b", lower)
     ]
     if aggressive_time and len(complex_scope_terms) >= 2:
         time_match = re.search(r"\b(asap|urgent|immediately|next week|few days|1 week|2 weeks|two weeks)\b", raw_request, re.IGNORECASE)
@@ -440,7 +446,7 @@ def _detect_risks_and_contradictions(
 
     # 2. Low budget vs premium/enterprise/custom ambition contradiction
     low_budget = bool(re.search(r"\b(tight budget|low budget|small budget|cheap|minimal budget|limited budget|low cost|bootstrap)\b", lower))
-    high_ambition = [t for t in ("premium", "enterprise", "luxury", "custom ai", "bespoke", "world-class", "scalable", "mobile app", "marketplace") if t in lower]
+    high_ambition = [t for t in ("premium", "enterprise", "luxury", "custom ai", "bespoke", "world-class", "scalable", "mobile app", "marketplace") if re.search(rf"\b{re.escape(t)}\b", lower)]
     if low_budget and high_ambition:
         b_match = re.search(r"\b(tight budget|low budget|small budget|cheap|minimal budget|limited budget|low cost|bootstrap)\b", raw_request, re.IGNORECASE)
         ev = [b_match.group(0)] if b_match else []
@@ -618,7 +624,7 @@ def _build_questions(
     scope_anchor, domain_hits = _extract_scope_anchors(project_title, requirements)
     all_req_text = " ".join(r.source_quote for r in requirements if r.source_quote).lower()
     is_portfolio = "portfolio" in all_req_text or "resume" in all_req_text or "case stud" in all_req_text
-    is_booking_fitness = any(k in all_req_text for k in ("fitness", "gym", "workout", "trainer", "class", "booking"))
+    is_booking_fitness = any(k in all_req_text for k in ("fitness", "gym", "workout", "trainer", "class"))
     is_commerce = any(k in all_req_text for k in ("store", "shop", "checkout", "cart", "subscription", "membership"))
     has_sensitive_data = any(
         k in all_req_text
@@ -717,19 +723,22 @@ def _build_questions(
     design_vague_quotes: List[str] = []
     design_vague_words: List[str] = []
 
+    _visual_vague_terms = {"modern", "premium", "clean", "sleek", "minimal", "clunky"}
     for req in unclear_reqs:
         short_q = _shorten_quote(req.source_quote)
         reason_hint = req.uncertainty_reason or "acceptance criteria are not yet defined"
         req_terms = [t.lower() for t in req.vague_terms]
 
         if req.category == RequirementCategory.DESIGN and req.vague_terms:
-            for t in req.vague_terms:
-                if t.lower() not in design_vague_words:
-                    design_vague_words.append(t)
-                    covered_vague_terms.add(t.lower())
-            if req.source_quote:
-                design_vague_quotes.append(req.source_quote)
-            continue
+            visual_hits = [t for t in req.vague_terms if t.lower() in _visual_vague_terms]
+            if visual_hits:
+                for t in visual_hits:
+                    if t.lower() not in design_vague_words:
+                        design_vague_words.append(t)
+                        covered_vague_terms.add(t.lower())
+                if req.source_quote:
+                    design_vague_quotes.append(req.source_quote)
+                continue
 
         if req.category == RequirementCategory.TIMELINE:
             if "contradiction:timeline_vs_scope" in seen_gap_keys:
@@ -755,9 +764,19 @@ def _build_questions(
             )
         elif req.category == RequirementCategory.INTEGRATION:
             tokens = _extract_integration_tokens(req.source_quote)
-            target_label = ", ".join(tokens[:3]) if tokens else f'the integration in "{short_q}"'
+            if tokens:
+                target_label = ", ".join(tokens[:3])
+                q_text = (
+                    f'Regarding {target_label} mentioned in "{short_q}", which account/API tier will we connect to, '
+                    "and do you already have credentials or sandbox access?"
+                )
+            else:
+                q_text = (
+                    f'Regarding the planned integration in "{short_q}", which provider/API tier will we connect to, '
+                    "and do you already have credentials or sandbox access?"
+                )
             add_q(
-                f'Regarding {target_label} mentioned in "{short_q}", which account/API tier will we connect to, and do you already have credentials or sandbox access?',
+                q_text,
                 QuestionPriority.HIGH,
                 reason_hint,
                 f"Integration: {', '.join(tokens[:2])}" if tokens else "Integration Details",
@@ -1034,6 +1053,38 @@ def _build_editable_brief(
         quotes = [r.source_quote for r in requirements if r.category == cat and r.source_quote]
         return " | ".join(quotes[:2]) if quotes else default
 
+    # Extract explicit responsibility & dependency statements only (never invent!)
+    resp_quotes = [
+        r.source_quote
+        for r in requirements
+        if r.source_quote
+        and re.search(
+            r"\b(will provide|will supply|will send|responsible for|handled by|our team will|marketing team|client will)\b",
+            r.source_quote,
+            re.IGNORECASE,
+        )
+    ]
+    dep_quotes = [
+        r.source_quote
+        for r in requirements
+        if r.source_quote
+        and re.search(
+            r"\b(depends on|dependency|blocked by|requires access|sandbox approval|waiting on|third[- ]party|api access)\b",
+            r.source_quote,
+            re.IGNORECASE,
+        )
+    ]
+    confirmed_quotes = [
+        r.source_quote
+        for r in requirements
+        if r.ai_status == RequirementStatus.CONFIRMED and r.source_quote
+    ]
+    objective_quotes = [
+        r.source_quote
+        for r in requirements
+        if r.category == RequirementCategory.OBJECTIVE and r.source_quote
+    ]
+
     confirmed = sum(1 for r in requirements if r.ai_status == RequirementStatus.CONFIRMED)
     unclear = sum(1 for r in requirements if r.ai_status == RequirementStatus.UNCLEAR)
     missing = sum(1 for r in requirements if r.ai_status == RequirementStatus.MISSING)
@@ -1047,10 +1098,14 @@ def _build_editable_brief(
     return EditableBrief(
         title=title,
         executive_summary=exec_summary,
+        objectives=" | ".join(objective_quotes[:2]) if objective_quotes else "To be confirmed with client.",
+        scope_summary=" | ".join(confirmed_quotes[:3]) if confirmed_quotes else "To be confirmed — scope items need clarification.",
         target_audience=join_cat(RequirementCategory.AUDIENCE, "To be confirmed with client."),
         timeline_summary=join_cat(RequirementCategory.TIMELINE, "To be confirmed — no concrete deadline stated."),
         budget_summary=join_cat(RequirementCategory.BUDGET, "To be confirmed — no budget range stated."),
         technical_notes=join_cat(RequirementCategory.TECHNICAL, join_cat(RequirementCategory.INTEGRATION, "No specific tech stack constraints stated.")),
+        responsibilities=" | ".join(resp_quotes[:2]) if resp_quotes else "To be confirmed — ownership of copy, assets, and sign-off not specified.",
+        dependencies=" | ".join(dep_quotes[:2]) if dep_quotes else "To be confirmed — no explicit external dependencies stated.",
         constraints_and_assumptions=(
             "Open gaps requiring written sign-off: " + ", ".join(missing_fields)
             if missing_fields

@@ -1,64 +1,199 @@
-import { createContext, useContext, useMemo, useState } from 'react'
-import { useAuth, useUser } from '@clerk/clerk-react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { useAuth, useClerk, useUser } from '@clerk/clerk-react'
+import { startDemoSessionRequest } from '../lib/api'
 
 const AuthBridgeContext = createContext(null)
+
+const DEMO_TOKEN_KEY = 'br_demo_session_token'
+const DEMO_USER_KEY = 'br_demo_session_user'
+const DEV_SESSION_KEY = 'br_local_dev_signed_in'
+const DEV_USER_ID_KEY = 'br_dev_user_id'
+
+function loadStoredDemo() {
+  try {
+    const token = sessionStorage.getItem(DEMO_TOKEN_KEY)
+    const userJson = sessionStorage.getItem(DEMO_USER_KEY)
+    if (!token || !userJson) return null
+    return { token, user: JSON.parse(userJson) }
+  } catch {
+    return null
+  }
+}
+
+function saveStoredDemo(token, user) {
+  try {
+    sessionStorage.setItem(DEMO_TOKEN_KEY, token)
+    sessionStorage.setItem(DEMO_USER_KEY, JSON.stringify(user))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearStoredDemo() {
+  try {
+    sessionStorage.removeItem(DEMO_TOKEN_KEY)
+    sessionStorage.removeItem(DEMO_USER_KEY)
+  } catch {
+    // ignore
+  }
+}
 
 export function ClerkAuthBridge({ children }) {
   const { isLoaded, isSignedIn, getToken } = useAuth()
   const { user } = useUser()
+  const { signOut: clerkSignOut } = useClerk()
+  const [demoState, setDemoState] = useState(() => loadStoredDemo())
+  const [demoLoading, setDemoLoading] = useState(false)
 
-  const value = useMemo(
-    () => ({
+  const startDemoSession = useCallback(async () => {
+    setDemoLoading(true)
+    try {
+      const data = await startDemoSessionRequest()
+      const demoUser = {
+        id: data.user.user_id,
+        name: data.user.name || 'Judge Demo Workspace',
+        email: data.user.email || 'demo@briefready.app',
+        isDemo: true,
+      }
+      saveStoredDemo(data.token, demoUser)
+      setDemoState({ token: data.token, user: demoUser })
+      return true
+    } finally {
+      setDemoLoading(false)
+    }
+  }, [])
+
+  const exitDemoSession = useCallback(() => {
+    clearStoredDemo()
+    setDemoState(null)
+  }, [])
+
+  const signOutAll = useCallback(async () => {
+    clearStoredDemo()
+    setDemoState(null)
+    if (isSignedIn) {
+      await clerkSignOut()
+    }
+  }, [isSignedIn, clerkSignOut])
+
+  const value = useMemo(() => {
+    const isDemo = Boolean(demoState?.token)
+    return {
       clerkEnabled: true,
       isLoaded,
-      isSignedIn,
-      getToken,
+      isSignedIn: isSignedIn || isDemo,
+      isDemo,
+      demoToken: demoState?.token || null,
+      demoLoading,
+      getToken: isDemo ? null : getToken,
       devUser: null,
-      user: user
-        ? {
-            id: user.id,
-            name: user.fullName || user.username || 'Workspace Member',
-            email: user.primaryEmailAddress?.emailAddress || '',
-            imageUrl: user.imageUrl,
-          }
-        : null,
+      user: isDemo
+        ? demoState.user
+        : user
+          ? {
+              id: user.id,
+              name: user.fullName || user.username || 'Workspace Member',
+              email: user.primaryEmailAddress?.emailAddress || '',
+              imageUrl: user.imageUrl,
+              isDemo: false,
+            }
+          : null,
+      startDemoSession,
+      exitDemoSession,
+      signOut: signOutAll,
       switchDevUser: null,
-    }),
-    [isLoaded, isSignedIn, getToken, user]
-  )
+    }
+  }, [isLoaded, isSignedIn, getToken, user, demoState, demoLoading, startDemoSession, exitDemoSession, signOutAll])
 
   return <AuthBridgeContext.Provider value={value}>{children}</AuthBridgeContext.Provider>
 }
 
 const DEFAULT_DEV_USERS = [
-  { id: 'dev_user_local', name: 'Alex Morgan (Lead)', email: 'alex@local.briefready.dev' },
-  { id: 'dev_user_pm', name: 'Priya Nair (PM)', email: 'priya@local.briefready.dev' },
+  { id: 'dev_user_local', name: 'Alex Morgan', email: 'alex@local.briefready.dev' },
+  { id: 'dev_user_pm', name: 'Priya Nair', email: 'priya@local.briefready.dev' },
 ]
 
 export function DevAuthBridge({ children }) {
-  const [activeId, setActiveId] = useState(
-    () => localStorage.getItem('br_dev_user_id') || DEFAULT_DEV_USERS[0].id
+  const [devSignedIn, setDevSignedIn] = useState(
+    () => sessionStorage.getItem(DEV_SESSION_KEY) === '1'
   )
+  const [activeId, setActiveId] = useState(
+    () => localStorage.getItem(DEV_USER_ID_KEY) || DEFAULT_DEV_USERS[0].id
+  )
+  const [demoState, setDemoState] = useState(() => loadStoredDemo())
+  const [demoLoading, setDemoLoading] = useState(false)
 
-  const activeUser =
+  const activeDevUser =
     DEFAULT_DEV_USERS.find((u) => u.id === activeId) || DEFAULT_DEV_USERS[0]
 
-  const value = useMemo(
-    () => ({
+  const startDemoSession = useCallback(async () => {
+    setDemoLoading(true)
+    try {
+      const data = await startDemoSessionRequest()
+      const demoUser = {
+        id: data.user.user_id,
+        name: data.user.name || 'Judge Demo Workspace',
+        email: data.user.email || 'demo@briefready.app',
+        isDemo: true,
+      }
+      saveStoredDemo(data.token, demoUser)
+      setDemoState({ token: data.token, user: demoUser })
+      return true
+    } finally {
+      setDemoLoading(false)
+    }
+  }, [])
+
+  const exitDemoSession = useCallback(() => {
+    clearStoredDemo()
+    setDemoState(null)
+  }, [])
+
+  const signInDevLocal = useCallback((userId) => {
+    clearStoredDemo()
+    setDemoState(null)
+    if (userId) {
+      localStorage.setItem(DEV_USER_ID_KEY, userId)
+      setActiveId(userId)
+    }
+    sessionStorage.setItem(DEV_SESSION_KEY, '1')
+    setDevSignedIn(true)
+  }, [])
+
+  const signOutDev = useCallback(() => {
+    clearStoredDemo()
+    setDemoState(null)
+    sessionStorage.removeItem(DEV_SESSION_KEY)
+    setDevSignedIn(false)
+  }, [])
+
+  const value = useMemo(() => {
+    const isDemo = Boolean(demoState?.token)
+    return {
       clerkEnabled: false,
       isLoaded: true,
-      isSignedIn: true,
+      isSignedIn: isDemo || devSignedIn,
+      isDemo,
+      demoToken: demoState?.token || null,
+      demoLoading,
       getToken: null,
-      devUser: activeUser,
-      user: activeUser,
+      devUser: isDemo ? null : activeDevUser,
+      user: isDemo ? demoState.user : devSignedIn ? { ...activeDevUser, isDemo: false } : null,
       devUsers: DEFAULT_DEV_USERS,
+      startDemoSession,
+      exitDemoSession,
+      signInDevLocal,
+      signOut: signOutDev,
       switchDevUser: (id) => {
-        localStorage.setItem('br_dev_user_id', id)
+        clearStoredDemo()
+        setDemoState(null)
+        localStorage.setItem(DEV_USER_ID_KEY, id)
         setActiveId(id)
+        sessionStorage.setItem(DEV_SESSION_KEY, '1')
+        setDevSignedIn(true)
       },
-    }),
-    [activeUser]
-  )
+    }
+  }, [activeDevUser, devSignedIn, demoState, demoLoading, startDemoSession, exitDemoSession, signInDevLocal, signOutDev])
 
   return <AuthBridgeContext.Provider value={value}>{children}</AuthBridgeContext.Provider>
 }

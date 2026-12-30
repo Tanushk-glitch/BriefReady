@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     clerk_audience: str = ""
     allow_dev_auth_fallback: bool = True
 
+    # Secure Judge Demo Mode (isolated read-only workspace via short-lived HMAC token)
+    demo_mode_enabled: bool = True
+    demo_session_secret: str = ""
+    demo_session_ttl_minutes: int = 120
+    demo_rate_limit_per_min: int = 30
+    demo_owner_id: str = "__briefready_demo__"
+
     # AI Pipeline — Generative Model API
     llm_provider: str = "gemini"  # gemini | openai
     gemini_api_key: str = ""

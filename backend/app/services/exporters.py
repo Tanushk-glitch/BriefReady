@@ -38,10 +38,14 @@ def export_markdown(project: ProjectDocument) -> str:
     lines.append("")
     lines.append(project.brief.executive_summary or "_No executive summary recorded._")
     lines.append("")
+    lines.append(f"- **Objectives:** {project.brief.objectives or 'To be confirmed'}")
+    lines.append(f"- **Confirmed Scope:** {project.brief.scope_summary or 'To be confirmed'}")
     lines.append(f"- **Target Audience:** {project.brief.target_audience or 'To be confirmed'}")
     lines.append(f"- **Timeline:** {project.brief.timeline_summary or 'To be confirmed'}")
     lines.append(f"- **Budget:** {project.brief.budget_summary or 'To be confirmed'}")
     lines.append(f"- **Technical Notes:** {project.brief.technical_notes or 'Not specified'}")
+    lines.append(f"- **Responsibilities:** {project.brief.responsibilities or 'To be confirmed'}")
+    lines.append(f"- **Dependencies:** {project.brief.dependencies or 'To be confirmed'}")
     lines.append(f"- **Constraints & Assumptions:** {project.brief.constraints_and_assumptions or 'None documented'}")
     lines.append(f"- **Out of Scope:** {project.brief.out_of_scope or 'To be agreed'}")
     lines.append("")
@@ -206,10 +210,14 @@ def _export_pdf_reportlab(project: ProjectDocument) -> bytes:
     story.append(Paragraph("1. Project Brief Summary", h2_style))
     story.append(Paragraph(esc(project.brief.executive_summary), body_style))
     for label, val in [
+        ("Objectives", project.brief.objectives),
+        ("Confirmed Scope", project.brief.scope_summary),
         ("Target Audience", project.brief.target_audience),
         ("Timeline", project.brief.timeline_summary),
         ("Budget", project.brief.budget_summary),
         ("Technical Notes", project.brief.technical_notes),
+        ("Responsibilities", project.brief.responsibilities),
+        ("Dependencies", project.brief.dependencies),
         ("Constraints & Assumptions", project.brief.constraints_and_assumptions),
         ("Out of Scope", project.brief.out_of_scope),
     ]:
@@ -272,15 +280,29 @@ def _export_pdf_reportlab(project: ProjectDocument) -> bytes:
     return buffer.getvalue()
 
 
+_UNICODE_PUNCT_MAP = str.maketrans({
+    "\u2014": "--",   # em dash
+    "\u2013": "-",    # en dash
+    "\u2018": "'",    # left single quote
+    "\u2019": "'",    # right single quote
+    "\u201c": '"',    # left double quote
+    "\u201d": '"',    # right double quote
+    "\u2026": "...",  # ellipsis
+    "\u2022": "*",    # bullet
+    "\u00a0": " ",    # non-breaking space
+})
+
+
 def _pdf_escape(text: str) -> str:
-    ascii_text = text.encode("latin-1", "replace").decode("latin-1")
+    normalized = (text or "").translate(_UNICODE_PUNCT_MAP)
+    ascii_text = normalized.encode("latin-1", "replace").decode("latin-1")
     return ascii_text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
 def _export_pdf_minimal(project: ProjectDocument) -> bytes:
     """Zero-dependency valid PDF 1.4 writer with line wrapping and pagination."""
     raw_lines: List[str] = [
-        f"BRIEFREADY — {project.title}",
+        f"BRIEFREADY -- {project.title}",
         "Clarity Before Commitment.",
         f"Client: {project.client_name or 'N/A'} | Version: v{project.current_version} | Status: {project.status.value}",
         f"{project.completeness.label}: {project.completeness.score_pct}% "
@@ -289,15 +311,24 @@ def _export_pdf_minimal(project: ProjectDocument) -> bytes:
         "-" * 80,
         "1. PROJECT BRIEF SUMMARY",
         project.brief.executive_summary,
-        f"Target Audience: {project.brief.target_audience}",
-        f"Timeline: {project.brief.timeline_summary}",
-        f"Budget: {project.brief.budget_summary}",
-        f"Constraints: {project.brief.constraints_and_assumptions}",
+        f"Objectives: {project.brief.objectives or 'To be confirmed'}",
+        f"Confirmed Scope: {project.brief.scope_summary or 'To be confirmed'}",
+        f"Target Audience: {project.brief.target_audience or 'To be confirmed'}",
+        f"Timeline: {project.brief.timeline_summary or 'To be confirmed'}",
+        f"Budget: {project.brief.budget_summary or 'To be confirmed'}",
+        f"Technical Notes: {project.brief.technical_notes or 'To be confirmed'}",
+        f"Responsibilities: {project.brief.responsibilities or 'To be confirmed'}",
+        f"Dependencies: {project.brief.dependencies or 'To be confirmed'}",
+        f"Constraints & Assumptions: {project.brief.constraints_and_assumptions or 'To be confirmed'}",
+        f"Out of Scope: {project.brief.out_of_scope or 'To be confirmed'}",
         "",
         "2. RISK & CONTRADICTION ALERTS",
     ]
-    for risk in project.risks:
-        raw_lines.append(f"[{risk.severity.value.upper()}] {risk.title}: {risk.description} ({risk.impact_note})")
+    if project.risks:
+        for risk in project.risks:
+            raw_lines.append(f"[{risk.severity.value.upper()}] {risk.title}: {risk.description} ({risk.impact_note})")
+    else:
+        raw_lines.append("No risks or contradictions flagged.")
 
     raw_lines.extend(["", "3. EVIDENCE-BACKED REQUIREMENTS & UNRESOLVED ITEMS"])
     for req in project.requirements:
@@ -310,12 +341,21 @@ def _export_pdf_minimal(project: ProjectDocument) -> bytes:
         raw_lines.append(f"  Impact: {req.impact_note}")
 
     raw_lines.extend(["", "4. PRIORITISED CLARIFICATION QUESTIONS"])
-    for i, q in enumerate(project.clarification_questions, start=1):
-        raw_lines.append(f"{i}. [{q.priority.value.upper()}] {q.question}")
+    if project.clarification_questions:
+        for i, q in enumerate(project.clarification_questions, start=1):
+            done = "[Answered] " if q.answered else ""
+            raw_lines.append(f"{i}. [{q.priority.value.upper()}] {done}{q.question}")
+            if q.rationale:
+                raw_lines.append(f"   Rationale: {q.rationale}")
+    else:
+        raw_lines.append("No open clarification questions.")
 
     raw_lines.extend(["", "5. DELIVERABLES CHECKLIST"])
-    for d in project.deliverables:
-        raw_lines.append(f"{'[x]' if d.completed else '[ ]'} {d.title} ({d.category})")
+    if project.deliverables:
+        for d in project.deliverables:
+            raw_lines.append(f"{'[x]' if d.completed else '[ ]'} {d.title} ({d.category}) -- {d.description}")
+    else:
+        raw_lines.append("No deliverables listed.")
 
     raw_lines.extend(["", "APPENDIX: ORIGINAL CLIENT REQUEST", project.raw_request])
 
@@ -336,12 +376,12 @@ def _export_pdf_minimal(project: ProjectDocument) -> bytes:
     objects.append(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
     kids = " ".join(f"{pid} 0 R" for pid in page_obj_ids)
     objects.append(f"2 0 obj\n<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>\nendobj\n".encode("latin-1"))
-    objects.append(b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
+    objects.append(b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n")
 
     for i, page_lines in enumerate(pages):
         pid = page_obj_ids[i]
         cid = pid + 1
-        stream_parts = ["BT", "/F1 9.5 Tf", "48 748 Td", "13 Td"]
+        stream_parts = ["BT", "/F1 9.5 Tf", "13 TL", "48 748 Td"]
         for pl in page_lines:
             stream_parts.append(f"({_pdf_escape(pl)}) Tj")
             stream_parts.append("T*")

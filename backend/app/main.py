@@ -11,8 +11,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from .auth import get_current_user
 from .config import get_settings
 from .database import repo
-from .routers import analyze, projects
+from .routers import analyze, demo, projects
 from .schemas import AuthenticatedUser
+from .services.demo_seed import ensure_demo_workspace_seeded
 
 logging.basicConfig(
     level=logging.INFO,
@@ -23,6 +24,8 @@ logging.basicConfig(
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await repo.connect()
+    if get_settings().demo_mode_enabled:
+        await ensure_demo_workspace_seeded()
     try:
         yield
     finally:
@@ -47,6 +50,7 @@ app.add_middleware(
     expose_headers=["Content-Disposition"],
 )
 
+app.include_router(demo.router)
 app.include_router(analyze.router)
 app.include_router(projects.router)
 
@@ -59,6 +63,7 @@ async def health_check() -> dict:
         "tagline": "Clarity Before Commitment.",
         "database_mode": repo.mode,
         "clerk_configured": settings.clerk_configured,
+        "demo_mode_enabled": settings.demo_mode_enabled,
         "llm_configured": settings.llm_configured,
         "llm_provider": settings.llm_provider,
     }

@@ -1,7 +1,21 @@
 import { useMemo } from 'react'
-import { Edit3, FileText, Info } from 'lucide-react'
+import { Edit3 } from 'lucide-react'
 import { STATUS_META } from '../lib/constants'
 import { buildHighlightSegments } from '../lib/utils'
+
+function splitSegmentsByLine(segments) {
+  const lines = [[]]
+  for (const seg of segments) {
+    const parts = seg.text.split('\n')
+    parts.forEach((part, idx) => {
+      if (idx > 0) lines.push([])
+      if (part.length > 0) {
+        lines[lines.length - 1].push({ ...seg, text: part })
+      }
+    })
+  }
+  return lines
+}
 
 export default function SourceTraceView({
   rawRequest,
@@ -10,85 +24,104 @@ export default function SourceTraceView({
   activeReqId,
   onSelectReq,
   onOpenReanalyze,
+  readOnly = false,
 }) {
-  const segments = useMemo(
-    () => buildHighlightSegments(rawRequest, requirements, vagueTerms),
-    [rawRequest, requirements, vagueTerms]
-  )
+  const lines = useMemo(() => {
+    const segs = buildHighlightSegments(rawRequest, requirements, vagueTerms)
+    return splitSegmentsByLine(segs)
+  }, [rawRequest, requirements, vagueTerms])
 
   return (
-    <section className="br-panel p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-sky-400" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-            Input &amp; Source Trace
-          </h2>
-          <span className="rounded bg-slate-800 border border-[#1E293B] px-1.5 py-0.5 text-[10px] text-slate-400">
-            Read-only verbatim
-          </span>
+    <section className="br-card rounded-3xl overflow-hidden">
+      <div className="px-5 py-4 border-b border-[#EAE4F2] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-bold text-[#302B46]">Original client request</h2>
+          <p className="text-xs text-[#777087]">
+            Highlighted phrases link directly to extracted findings.
+          </p>
         </div>
 
-        <button type="button" onClick={onOpenReanalyze} className="br-btn-secondary py-1.5 text-[11px]">
-          <Edit3 className="h-3.5 w-3.5 text-sky-400" />
-          Edit &amp; Re-Analyze
-        </button>
+        {!readOnly && onOpenReanalyze && (
+          <button type="button" onClick={onOpenReanalyze} className="br-btn-secondary py-1.5 text-xs">
+            <Edit3 className="h-3.5 w-3.5 text-[#6B4CB0]" />
+            Edit &amp; re-analyze
+          </button>
+        )}
       </div>
 
-      {/* Color-coded legend */}
-      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+      <div className="px-5 py-2 border-b border-[#EAE4F2] bg-[#FAF8FC] flex flex-wrap items-center gap-4 text-xs font-medium text-[#5A536C]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" /> Confirmed Span
+          <span className="h-2.5 w-2.5 rounded-full bg-[#348A67]" /> Confirmed
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-400" /> Unclear / Vague Term
+          <span className="h-2.5 w-2.5 rounded-full bg-[#D97A52]" /> Needs clarification / vague
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-rose-400" /> Missing (listed below)
-        </span>
-        <span className="ml-auto hidden sm:inline-flex items-center gap-1 text-[10.5px] text-slate-500">
-          <Info className="h-3 w-3" /> Click a highlight to jump to its card
+          <span className="h-2.5 w-2.5 rounded-full bg-[#C95C84]" /> Missing info
         </span>
       </div>
 
-      <div className="rounded-lg bg-[#0B1220] border border-[#1E293B] p-3.5 text-[13px] leading-7 text-slate-200 whitespace-pre-wrap font-normal">
-        {segments.map((seg, idx) => {
-          if (!seg.highlighted) {
-            return <span key={idx}>{seg.text}</span>
-          }
-          const meta = STATUS_META[seg.status] || STATUS_META.unclear
-          const isSelected = seg.reqId && seg.reqId === activeReqId
-          return (
-            <span
-              key={idx}
-              title={seg.label}
-              onClick={() => {
-                if (seg.reqId) onSelectReq(seg.reqId)
-              }}
-              className={`rounded-sm px-0.5 transition-all cursor-pointer ${
-                isSelected ? meta.highlightActive : meta.highlight
-              }`}
-            >
-              {seg.text}
-            </span>
-          )
-        })}
+      <div className="p-4 sm:p-5 overflow-x-auto max-h-[420px] overflow-y-auto">
+        <div className="text-sm leading-7 text-[#302B46]">
+          {lines.map((lineSegs, lineIdx) => (
+            <div key={lineIdx} className="flex items-start gap-3">
+              <span className="w-6 shrink-0 select-none text-right font-mono text-xs leading-7 text-[#9B93AD]">
+                {lineIdx + 1}
+              </span>
+              <div className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                {lineSegs.length === 0 ? (
+                  <span>&nbsp;</span>
+                ) : (
+                  lineSegs.map((seg, segIdx) => {
+                    if (!seg.highlighted) {
+                      return <span key={segIdx}>{seg.text}</span>
+                    }
+                    const meta = STATUS_META[seg.status] || STATUS_META.unclear
+                    const isSelected = seg.reqId && seg.reqId === activeReqId
+                    const isNestedVague = Boolean(seg.vagueTerm)
+                    const styleClass = isNestedVague
+                      ? 'bg-[#FFF1EA] border-b-2 border-dashed border-[#D97A52] text-[#5F2914] font-medium'
+                      : isSelected
+                        ? meta.highlightActive
+                        : meta.highlight
+                    return (
+                      <span
+                        key={segIdx}
+                        title={seg.label}
+                        onClick={() => {
+                          if (seg.reqId) onSelectReq(seg.reqId)
+                        }}
+                        className={`rounded px-0.5 transition-colors ${
+                          seg.reqId ? 'cursor-pointer' : 'cursor-help'
+                        } ${styleClass}`}
+                      >
+                        {seg.text}
+                      </span>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {vagueTerms && vagueTerms.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[10.5px] font-medium text-amber-300/90 mr-1">
-            Vague terms flagged:
-          </span>
-          {vagueTerms.map((vt) => (
-            <span
-              key={vt.id}
-              title={`${vt.reason} — ${vt.impact_note}`}
-              className="rounded-full bg-amber-500/10 border border-amber-500/35 px-2 py-0.5 text-[10.5px] font-mono text-amber-300"
-            >
-              &ldquo;{vt.term}&rdquo;
-            </span>
-          ))}
+        <div className="px-5 py-3 border-t border-[#EAE4F2] bg-[#FFF1EA]/80 space-y-2">
+          <div className="text-xs font-bold text-[#7C3A20]">
+            Vague language flagged ({vagueTerms.length})
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {vagueTerms.map((vt) => (
+              <span
+                key={vt.id}
+                title={`${vt.reason} — ${vt.suggested_clarification}`}
+                className="rounded-full border border-[#F7C5AE] bg-white px-2.5 py-0.5 font-mono text-xs text-[#7C3A20]"
+              >
+                &ldquo;{vt.term}&rdquo;
+              </span>
+            ))}
+          </div>
         </div>
       )}
     </section>

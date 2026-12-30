@@ -309,3 +309,166 @@ def test_questions_are_client_specific_and_anchored() -> None:
     assert "pulsefit studio app" in f_blob
     assert any(term in f_blob for term in ("stripe", "booking", "trainer", "fitness", "tight budget"))
 
+
+def test_demo_session_is_isolated_read_only_and_seeded() -> None:
+    import asyncio
+    from app.services.demo_seed import ensure_demo_workspace_seeded
+
+    # Create a real user project first
+    real_resp = client.post(
+        "/api/projects",
+        json={"raw_request": SAMPLE_REQUEST, "title": "Private Real Brief"},
+        headers={"X-Dev-User-Id": "real_owner_x"},
+    )
+    assert real_resp.status_code == 201
+    real_id = real_resp.json()["id"]
+
+    # Mint signed demo session token
+    asyncio.run(ensure_demo_workspace_seeded())
+    demo_resp = client.post("/api/demo/session")
+    assert demo_resp.status_code == 200
+    demo_data = demo_resp.json()
+    assert demo_data["read_only"] is True
+    assert demo_data["user"]["is_demo"] is True
+    assert demo_data["user"]["auth_mode"] == "demo_session"
+    demo_headers = {"Authorization": f"Bearer {demo_data['token']}"}
+
+    # Demo user sees ONLY demo projects — never real user projects
+    demo_list = client.get("/api/projects", headers=demo_headers)
+    assert demo_list.status_code == 200
+    ids = [p["id"] for p in demo_list.json()]
+    assert "demo_salespulse_saas" in ids
+    assert real_id not in ids
+
+    # Demo user cannot read real user's project
+    assert client.get(f"/api/projects/{real_id}", headers=demo_headers).status_code == 404
+
+    # Demo user is strictly read-only on mutations (403)
+    assert (
+        client.post(
+            "/api/projects",
+            json={"raw_request": SAMPLE_REQUEST, "title": "Should Fail"},
+            headers=demo_headers,
+        ).status_code
+        == 403
+    )
+    assert client.delete("/api/projects/demo_salespulse_saas", headers=demo_headers).status_code == 403
+
+    # Tampered demo token is rejected (401)
+    bad_headers = {"Authorization": f"Bearer {demo_data['token']}tamper"}
+    assert client.get("/api/me", headers=bad_headers).status_code == 401
+
+    # Demo user can export PDF of demo brief
+    pdf_resp = client.get("/api/projects/demo_salespulse_saas/export/pdf", headers=demo_headers)
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.content.startswith(b"%PDF-")
+
+
+def test_reanalyze_preserves_overrides_answers_and_deliverables() -> None:
+    proj = client.post(
+        "/api/projects",
+        json={"raw_request": SAMPLE_REQUEST, "title": "Preserve Test"},
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    ).json()
+    pid = proj["id"]
+
+    # Override one requirement
+    req_target = next(r for r in proj["requirements"] if r["ai_status"] == "unclear")
+    ov = client.patch(
+        f"/api/projects/{pid}/requirements/{req_target['id']}/override",
+        json={"manual_override": "confirmed", "override_note": "Verified on call"},
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    )
+    assert ov.status_code == 200
+    # Override now creates a version snapshot
+    assert ov.json()["current_version"] == 2
+
+    # Answer a question
+    q_target = proj["clarification_questions"][0]
+    qa = client.patch(
+        f"/api/projects/{pid}/questions/{q_target['id']}",
+        json={"answered": True, "answer_note": "Budget cap is $30k fixed."},
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    )
+    assert qa.status_code == 200
+
+    # Check a deliverable & add custom deliverable
+    del_target = proj["deliverables"][0]
+    client.patch(
+        f"/api/projects/{pid}/deliverables/{del_target['id']}",
+        json={"completed": True},
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    )
+    added = client.post(
+        f"/api/projects/{pid}/deliverables",
+        json={"title": "Security Sign-Off", "category": "Custom", "description": "Final review"},
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    ).json()
+    custom_id = next(d["id"] for d in added["deliverables"] if d["title"] == "Security Sign-Off")
+
+    # Edit custom deliverable description
+    edited = client.patch(
+        f"/api/projects/{pid}/deliverables/{custom_id}",
+        json={"description": "Updated final review"},
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    )
+    assert edited.status_code == 200
+
+    # Re-analyze with an extra sentence (preserving core request)
+    updated_req_text = SAMPLE_REQUEST + " Our team will provide final brand copy."
+    re_resp = client.post(
+        f"/api/projects/{pid}/reanalyze",
+        json={"raw_request": updated_req_text, "project_title": "Preserve Test"},
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    )
+    assert re_resp.status_code == 200
+    re_proj = re_resp.json()
+
+    # Check override preserved
+    preserved_req = next(
+        (r for r in re_proj["requirements"] if r["source_quote"] == req_target["source_quote"]),
+        None,
+    )
+    assert preserved_req is not None
+    assert preserved_req["manual_override"] == "confirmed"
+    assert preserved_req["override_note"] == "Verified on call"
+
+    # Check deliverable checked + custom preserved
+    assert any(d["title"] == del_target["title"] and d["completed"] for d in re_proj["deliverables"])
+    assert any(d["title"] == "Security Sign-Off" and d["description"] == "Updated final review" for d in re_proj["deliverables"])
+
+    # Check explicit responsibilities extracted & non-hallucinated dependencies marked TBC
+    assert "provide final brand copy" in re_proj["brief"]["responsibilities"].lower()
+    assert "to be confirmed" in re_proj["brief"]["dependencies"].lower()
+
+    # Delete custom deliverable works
+    del_resp = client.delete(
+        f"/api/projects/{pid}/deliverables/{custom_id}",
+        headers={"X-Dev-User-Id": "owner_preserve"},
+    )
+    assert del_resp.status_code == 200
+    assert not any(d["id"] == custom_id for d in del_resp.json()["deliverables"])
+
+
+def test_production_fails_closed_for_unset_clerk_and_mongodb() -> None:
+    import asyncio
+    import pytest
+    from app.database import ProjectRepository
+
+    prod_settings = Settings(
+        _env_file=None,
+        app_env="production",
+        clerk_issuer="",
+        clerk_jwks_url="",
+        allow_dev_auth_fallback=True,
+        mongodb_uri="",
+    )
+    app.dependency_overrides[get_settings] = lambda: prod_settings
+    resp = client.get("/api/me", headers={"X-Dev-User-Id": "spoofed_user"})
+    assert resp.status_code == 503
+
+    with patch("app.database.get_settings", return_value=prod_settings):
+        with pytest.raises(RuntimeError, match="MONGODB_URI"):
+            asyncio.run(ProjectRepository().connect())
+
+

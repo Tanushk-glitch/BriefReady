@@ -156,10 +156,14 @@ class DeliverableItem(BaseModel):
 class EditableBrief(BaseModel):
     title: str = "Untitled Client Brief"
     executive_summary: str = ""
+    objectives: str = ""
+    scope_summary: str = ""
     target_audience: str = ""
     timeline_summary: str = ""
     budget_summary: str = ""
     technical_notes: str = ""
+    responsibilities: str = ""
+    dependencies: str = ""
     constraints_and_assumptions: str = ""
     out_of_scope: str = ""
 
@@ -231,6 +235,8 @@ class ProjectVersion(BaseModel):
     confirmed_count: int
     unclear_count: int
     missing_count: int
+    requirements_snapshot: Optional[List[RequirementItem]] = None
+    deliverables_snapshot: Optional[List[DeliverableItem]] = None
 
 
 class ProjectDocument(BaseModel):
@@ -244,6 +250,7 @@ class ProjectDocument(BaseModel):
     requirements: List[RequirementItem] = Field(default_factory=list)
     vague_terms: List[VagueTermFlag] = Field(default_factory=list)
     risks: List[RiskAlert] = Field(default_factory=list)
+    contradictions: List[RiskAlert] = Field(default_factory=list)
     missing_fields: List[str] = Field(default_factory=list)
     clarification_questions: List[ClarificationQuestion] = Field(default_factory=list)
     deliverables: List[DeliverableItem] = Field(default_factory=list)
@@ -292,7 +299,15 @@ class RequirementOverrideRequest(BaseModel):
 
 
 class DeliverableToggleRequest(BaseModel):
-    completed: bool
+    completed: Optional[bool] = None
+    title: Optional[str] = Field(default=None, min_length=2, max_length=200)
+    category: Optional[str] = Field(default=None, max_length=60)
+    description: Optional[str] = Field(default=None, max_length=400)
+
+
+class ClarificationAnswerRequest(BaseModel):
+    answered: bool = True
+    answer_note: Optional[str] = Field(default=None, max_length=2000)
 
 
 class DeliverableAddRequest(BaseModel):
@@ -305,7 +320,15 @@ class AuthenticatedUser(BaseModel):
     user_id: str
     email: Optional[str] = None
     name: Optional[str] = None
-    auth_mode: str = "clerk"  # "clerk" | "dev_fallback"
+    auth_mode: str = "clerk"  # "clerk" | "demo_session" | "dev_fallback"
+    is_demo: bool = False
+
+
+class DemoSessionResponse(BaseModel):
+    token: str
+    expires_at: datetime
+    read_only: bool = True
+    user: AuthenticatedUser
 
 
 def compute_completeness(requirements: List[RequirementItem]) -> HeuristicCompleteness:

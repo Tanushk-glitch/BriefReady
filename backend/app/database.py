@@ -7,6 +7,7 @@ in local development, so the app runs immediately out-of-the-box without crashin
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Dict, List, Optional
 
 from .config import get_settings
@@ -37,8 +38,13 @@ class ProjectRepository:
 
     async def connect(self) -> None:
         settings = get_settings()
+        is_prod = settings.app_env.strip().lower() in ("production", "prod")
         uri = settings.mongodb_uri.strip()
         if not uri:
+            if is_prod:
+                raise RuntimeError(
+                    "MONGODB_URI must be configured in production — in-memory fallback is disabled."
+                )
             logger.info("MONGODB_URI not set — using in-memory repository fallback.")
             self._mode = "memory"
             return
@@ -66,6 +72,9 @@ class ProjectRepository:
             self._mode = "mongodb"
             logger.info("Connected to MongoDB database '%s'.", settings.mongodb_db_name)
         except Exception as exc:
+            if is_prod:
+                logger.error("MongoDB connection failed in production: %s", exc)
+                raise RuntimeError(f"MongoDB connection failed in production: {exc}") from exc
             logger.warning(
                 "MongoDB connection failed (%s) — falling back to in-memory store.", exc
             )
@@ -84,7 +93,8 @@ class ProjectRepository:
         if self.is_mongo:
             query: Dict[str, Any] = {"owner_id": owner_id}
             if search and search.strip():
-                regex = {"$regex": search.strip(), "$options": "i"}
+                safe_term = re.escape(search.strip())
+                regex = {"$regex": safe_term, "$options": "i"}
                 query["$or"] = [
                     {"title": regex},
                     {"client_name": regex},

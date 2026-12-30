@@ -1,4 +1,4 @@
-"""Multi-project CRUD, overrides, deliverables, versioning, and exports."""
+"""Multi-project CRUD, overrides, Q&A answers, deliverables, versioning, and exports."""
 
 from __future__ import annotations
 
@@ -7,11 +7,12 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from ..auth import get_current_user
+from ..auth import get_current_user, require_write_access
 from ..database import repo
 from ..schemas import (
     AnalyzeRequest,
     AuthenticatedUser,
+    ClarificationAnswerRequest,
     DeliverableAddRequest,
     DeliverableItem,
     DeliverableToggleRequest,
@@ -34,6 +35,10 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 def _safe_filename(title: str, ext: str) -> str:
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", title.lower()).strip("-")[:60] or "briefready-brief"
     return f"{slug}.{ext}"
+
+
+def _norm_key(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower())
 
 
 def _to_summary(p: ProjectDocument) -> ProjectSummary:
@@ -64,6 +69,8 @@ def _snapshot_version(project: ProjectDocument, saved_by: str, summary: str) -> 
         confirmed_count=project.completeness.confirmed_count,
         unclear_count=project.completeness.unclear_count,
         missing_count=project.completeness.missing_count,
+        requirements_snapshot=[r.model_copy(deep=True) for r in project.requirements],
+        deliverables_snapshot=[d.model_copy(deep=True) for d in project.deliverables],
     )
 
 
@@ -89,7 +96,7 @@ async def list_projects(
 @router.post("", response_model=ProjectDocument, status_code=status.HTTP_201_CREATED)
 async def create_project(
     payload: ProjectCreateRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_write_access),
 ) -> ProjectDocument:
     analysis = await analyze_client_request(
         owner_id=user.user_id,
@@ -107,6 +114,7 @@ async def create_project(
         requirements=analysis.requirements,
         vague_terms=analysis.vague_terms,
         risks=analysis.risks,
+        contradictions=analysis.contradictions,
         missing_fields=analysis.missing_fields,
         clarification_questions=analysis.clarification_questions,
         deliverables=analysis.deliverables,
@@ -132,7 +140,7 @@ async def get_project(
 async def update_project(
     project_id: str,
     payload: ProjectUpdateRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_write_access),
 ) -> ProjectDocument:
     project = await _get_owned_project(user.user_id, project_id)
 
@@ -170,32 +178,98 @@ async def update_project(
 async def reanalyze_project(
     project_id: str,
     payload: AnalyzeRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_write_access),
 ) -> ProjectDocument:
+    """Re-analyze an updated client request while preserving overrides, answers & checklist progress."""
     project = await _get_owned_project(user.user_id, project_id)
+
+    # Capture existing user work prior to re-analysis so nothing is silently lost.
+    prev_overrides = {
+        _norm_key(r.source_quote): (r.manual_override, r.override_note, r.override_updated_at)
+        for r in project.requirements
+        if r.manual_override is not None and r.source_quote.strip()
+    }
+    prev_missing_overrides = {
+        _norm_key(r.title): (r.manual_override, r.override_note, r.override_updated_at)
+        for r in project.requirements
+        if r.manual_override is not None and not r.source_quote.strip()
+    }
+    prev_del_done = {
+        _norm_key(d.title): d.completed for d in project.deliverables
+    }
+    prev_custom_dels = [
+        d for d in project.deliverables if d.category.lower() == "custom"
+    ]
+    prev_q_by_gap = {
+        _norm_key(q.gap_key): (q.answered, q.answer_note)
+        for q in project.clarification_questions
+        if (q.answered or (q.answer_note or "").strip()) and q.gap_key
+    }
+    prev_q_by_quote = {
+        _norm_key(q.source_quote): (q.answered, q.answer_note)
+        for q in project.clarification_questions
+        if (q.answered or (q.answer_note or "").strip()) and q.source_quote
+    }
+
     analysis = await analyze_client_request(
         owner_id=user.user_id,
         raw_request=payload.raw_request,
         project_title=payload.project_title or project.title,
     )
 
+    # Restore matching manual overrides (never mutate ai_status).
+    for req in analysis.requirements:
+        match = None
+        if req.source_quote.strip():
+            match = prev_overrides.get(_norm_key(req.source_quote))
+        else:
+            match = prev_missing_overrides.get(_norm_key(req.title))
+        if match:
+            req.manual_override, req.override_note, req.override_updated_at = match
+
+    # Restore matching deliverable completion + custom deliverables.
+    existing_titles = set()
+    for d in analysis.deliverables:
+        key = _norm_key(d.title)
+        existing_titles.add(key)
+        if key in prev_del_done:
+            d.completed = prev_del_done[key]
+    for cd in prev_custom_dels:
+        if _norm_key(cd.title) not in existing_titles:
+            analysis.deliverables.append(cd)
+
+    # Restore matching clarification answers.
+    for q in analysis.clarification_questions:
+        ans = None
+        if q.gap_key:
+            ans = prev_q_by_gap.get(_norm_key(q.gap_key))
+        if ans is None and q.source_quote:
+            ans = prev_q_by_quote.get(_norm_key(q.source_quote))
+        if ans:
+            q.answered, q.answer_note = ans
+
     project.raw_request = payload.raw_request
     project.title = analysis.project_title
+    if payload.client_name is not None:
+        project.client_name = payload.client_name.strip()
     project.brief = analysis.brief
     project.requirements = analysis.requirements
     project.vague_terms = analysis.vague_terms
     project.risks = analysis.risks
+    project.contradictions = analysis.contradictions
     project.missing_fields = analysis.missing_fields
     project.clarification_questions = analysis.clarification_questions
     project.deliverables = analysis.deliverables
-    project.completeness = analysis.completeness
+    project.completeness = compute_completeness(project.requirements)
     project.telemetry = analysis.telemetry
     project.status = derive_project_status(project.completeness, project.risks)
     project.current_version += 1
     project.versions.insert(
         0,
         _snapshot_version(
-            project, user.name or user.user_id, "Re-analyzed updated client request"
+            project,
+            user.name or user.user_id,
+            "Re-analyzed updated request (preserved matching edits & answers)",
         ),
     )
     project.versions = project.versions[:30]
@@ -205,7 +279,7 @@ async def reanalyze_project(
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_project(
     project_id: str,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_write_access),
 ) -> Response:
     deleted = await repo.delete_project(user.user_id, project_id)
     if not deleted:
@@ -224,7 +298,7 @@ async def override_requirement_status(
     project_id: str,
     req_id: str,
     payload: RequirementOverrideRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_write_access),
 ) -> ProjectDocument:
     """Apply or clear a manual status override while strictly preserving `ai_status`."""
     project = await _get_owned_project(user.user_id, project_id)
@@ -242,6 +316,40 @@ async def override_requirement_status(
 
     project.completeness = compute_completeness(project.requirements)
     project.status = derive_project_status(project.completeness, project.risks)
+    project.current_version += 1
+    action_desc = (
+        f"Manually marked '{target.title[:48]}' as {payload.manual_override.value}"
+        if payload.manual_override is not None
+        else f"Restored AI status for '{target.title[:48]}'"
+    )
+    project.versions.insert(
+        0,
+        _snapshot_version(project, user.name or user.user_id, action_desc),
+    )
+    project.versions = project.versions[:30]
+    return await repo.save_project(project)
+
+
+@router.patch(
+    "/{project_id}/questions/{question_id}",
+    response_model=ProjectDocument,
+)
+async def update_question_answer(
+    project_id: str,
+    question_id: str,
+    payload: ClarificationAnswerRequest,
+    user: AuthenticatedUser = Depends(require_write_access),
+) -> ProjectDocument:
+    """Persist answered status and client response note for a clarification question."""
+    project = await _get_owned_project(user.user_id, project_id)
+    target = next((q for q in project.clarification_questions if q.id == question_id), None)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Clarification question not found.",
+        )
+    target.answered = payload.answered
+    target.answer_note = payload.answer_note.strip() if payload.answer_note else None
     return await repo.save_project(project)
 
 
@@ -249,12 +357,13 @@ async def override_requirement_status(
     "/{project_id}/deliverables/{deliverable_id}",
     response_model=ProjectDocument,
 )
-async def toggle_deliverable(
+async def update_deliverable(
     project_id: str,
     deliverable_id: str,
     payload: DeliverableToggleRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_write_access),
 ) -> ProjectDocument:
+    """Toggle completion or edit title/category/description of a deliverable item."""
     project = await _get_owned_project(user.user_id, project_id)
     target = next((d for d in project.deliverables if d.id == deliverable_id), None)
     if target is None:
@@ -262,7 +371,14 @@ async def toggle_deliverable(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Deliverable item not found.",
         )
-    target.completed = payload.completed
+    if payload.completed is not None:
+        target.completed = payload.completed
+    if payload.title is not None and payload.title.strip():
+        target.title = payload.title.strip()
+    if payload.category is not None and payload.category.strip():
+        target.category = payload.category.strip()
+    if payload.description is not None:
+        target.description = payload.description.strip()
     return await repo.save_project(project)
 
 
@@ -273,7 +389,7 @@ async def toggle_deliverable(
 async def add_deliverable(
     project_id: str,
     payload: DeliverableAddRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_write_access),
 ) -> ProjectDocument:
     project = await _get_owned_project(user.user_id, project_id)
     project.deliverables.append(
@@ -284,6 +400,26 @@ async def add_deliverable(
             completed=False,
         )
     )
+    return await repo.save_project(project)
+
+
+@router.delete(
+    "/{project_id}/deliverables/{deliverable_id}",
+    response_model=ProjectDocument,
+)
+async def delete_deliverable(
+    project_id: str,
+    deliverable_id: str,
+    user: AuthenticatedUser = Depends(require_write_access),
+) -> ProjectDocument:
+    project = await _get_owned_project(user.user_id, project_id)
+    before = len(project.deliverables)
+    project.deliverables = [d for d in project.deliverables if d.id != deliverable_id]
+    if len(project.deliverables) == before:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Deliverable item not found.",
+        )
     return await repo.save_project(project)
 
 

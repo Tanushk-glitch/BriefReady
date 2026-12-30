@@ -5,8 +5,7 @@ export function getEffectiveStatus(req) {
 export function formatShortDate(iso) {
   if (!iso) return ''
   try {
-    const d = new Date(iso)
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
   } catch {
     return ''
   }
@@ -15,8 +14,7 @@ export function formatShortDate(iso) {
 export function formatDateTime(iso) {
   if (!iso) return ''
   try {
-    const d = new Date(iso)
-    return d.toLocaleString(undefined, {
+    return new Date(iso).toLocaleString(undefined, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -34,7 +32,7 @@ export async function copyToClipboard(text) {
       return true
     }
   } catch {
-    // Fall back to execCommand below
+    // fallback below
   }
   try {
     const ta = document.createElement('textarea')
@@ -53,71 +51,87 @@ export async function copyToClipboard(text) {
 }
 
 /**
- * Slices raw client request text into ordered plain + highlighted segments
- * using exact non-overlapping character offsets from requirement spans and
- * vague-term flags.
+ * Splits raw client request text into ordered plain + highlighted segments.
+ * Unlike a naive non-overlapping pass, this preserves nested vague-term highlights
+ * INSIDE longer requirement spans so ambiguous words are always visible.
  */
 export function buildHighlightSegments(rawText, requirements = [], vagueTerms = []) {
   if (!rawText) return []
 
-  const candidates = []
-
+  const reqSpans = []
   for (const req of requirements) {
     if (req.span && req.span.start_char >= 0 && req.span.end_char > req.span.start_char) {
-      candidates.push({
+      reqSpans.push({
         start: req.span.start_char,
         end: Math.min(rawText.length, req.span.end_char),
         status: getEffectiveStatus(req),
         reqId: req.id,
         label: req.title,
-        priority: 1,
-        kind: 'requirement',
       })
     }
   }
+  reqSpans.sort((a, b) => a.start - b.start || (a.end - a.start) - (b.end - b.start))
 
+  // Deduplicate overlapping requirement spans cleanly
+  const cleanReqs = []
+  let cursor = 0
+  for (const r of reqSpans) {
+    if (r.start >= cursor && r.end <= rawText.length) {
+      cleanReqs.push(r)
+      cursor = r.end
+    }
+  }
+
+  // Gather character-level vague term markers
+  const vagueRanges = []
   for (const vt of vagueTerms) {
     if (typeof vt.start_char === 'number' && typeof vt.end_char === 'number' && vt.end_char > vt.start_char) {
-      candidates.push({
-        start: vt.start_char,
+      vagueRanges.push({
+        start: Math.max(0, vt.start_char),
         end: Math.min(rawText.length, vt.end_char),
-        status: 'unclear',
-        reqId: null,
+        term: vt.term,
+        reason: vt.reason,
         vagueId: vt.id,
-        label: `Vague term: "${vt.term}" — ${vt.reason}`,
-        priority: 2,
-        kind: 'vague',
       })
     }
   }
 
-  // Sort by start ascending, then shorter/higher priority first for crisp rendering
-  candidates.sort((a, b) => a.start - b.start || (a.end - a.start) - (b.end - b.start))
-
-  const accepted = []
-  let cursor = 0
-  for (const cand of candidates) {
-    if (cand.start >= cursor && cand.end <= rawText.length) {
-      accepted.push(cand)
-      cursor = cand.end
-    }
+  // Collect all unique boundary points across requirements and vague terms
+  const points = new Set([0, rawText.length])
+  for (const r of cleanReqs) {
+    points.add(r.start)
+    points.add(r.end)
   }
+  for (const v of vagueRanges) {
+    points.add(v.start)
+    points.add(v.end)
+  }
+  const sortedPoints = Array.from(points).sort((a, b) => a - b)
 
   const segments = []
-  let pos = 0
-  for (const seg of accepted) {
-    if (seg.start > pos) {
-      segments.push({ text: rawText.slice(pos, seg.start), highlighted: false })
+  for (let i = 0; i < sortedPoints.length - 1; i++) {
+    const start = sortedPoints[i]
+    const end = sortedPoints[i + 1]
+    if (end <= start) continue
+
+    const req = cleanReqs.find((r) => r.start <= start && r.end >= end) || null
+    const vague = vagueRanges.find((v) => v.start <= start && v.end >= end) || null
+    const text = rawText.slice(start, end)
+
+    if (!req && !vague) {
+      segments.push({ text, highlighted: false })
+    } else {
+      segments.push({
+        text,
+        highlighted: true,
+        status: req ? req.status : 'unclear',
+        reqId: req ? req.reqId : null,
+        vagueTerm: vague ? vague.term : null,
+        label: vague
+          ? `Vague phrase "${vague.term}": ${vague.reason}`
+          : req.label,
+      })
     }
-    segments.push({
-      text: rawText.slice(seg.start, seg.end),
-      highlighted: true,
-      ...seg,
-    })
-    pos = seg.end
-  }
-  if (pos < rawText.length) {
-    segments.push({ text: rawText.slice(pos), highlighted: false })
   }
   return segments
 }

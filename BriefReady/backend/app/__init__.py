@@ -1,1 +1,0 @@
-"""BriefReady FastAPI backend package."""

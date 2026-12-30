@@ -1,110 +1,125 @@
+import { useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
-import { Plus, Search, Trash2, Users } from 'lucide-react'
+import { Plus, Search, Settings, Trash2, X } from 'lucide-react'
 import BrandLogo from './BrandLogo'
-import PipelineTelemetry from './PipelineTelemetry'
 import { PROJECT_STATUS_META } from '../lib/constants'
-import { formatShortDate } from '../lib/utils'
 import { useAuthBridge } from '../hooks/useAuthContext'
 
 export default function LeftRail({
   projects,
   activeProjectId,
-  activeTelemetry,
-  pipelineStatus,
   searchQuery,
   onSearchChange,
   onSelectProject,
   onNewProject,
   onDeleteProject,
   loadingProjects,
+  onCloseMobile,
 }) {
   const { clerkEnabled, user, devUsers, switchDevUser } = useAuthBridge()
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
-    <aside className="flex flex-col h-full bg-[#0F172A] border-r border-[#1E293B] min-h-0">
-      {/* Logo & CTA */}
-      <div className="p-4 space-y-3 border-b border-[#1E293B]">
-        <BrandLogo />
+    <aside className="flex flex-col h-full w-[200px] bg-[#0C0B0E] border-r border-[#24212C] min-h-0 select-none">
+      {/* Minimal Brand & New Project CTA */}
+      <div className="px-3 pt-3.5 pb-3 space-y-3 border-b border-[#24212C]">
+        <div className="flex items-center justify-between gap-1">
+          <BrandLogo />
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="lg:hidden p-1 rounded text-[#9E99A8] hover:text-[#F5F3EF]"
+              aria-label="Close sidebar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={onNewProject}
-          className="br-btn-primary w-full py-2.5 text-xs shadow-sm"
+          className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-[#E07A5F]/40 bg-[#131217] hover:bg-[#1A1821] hover:border-[#E07A5F] text-[#F5F3EF] font-medium text-xs py-1.5 px-2.5 transition-colors"
         >
-          <Plus className="h-4 w-4" strokeWidth={2.5} />
+          <Plus className="h-3.5 w-3.5 text-[#E07A5F]" strokeWidth={2.2} />
           New Project
         </button>
 
-        {/* Search */}
+        {/* Search Input */}
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-[#6B6678]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search projects…"
-            className="br-input pl-8 py-1.5 text-xs"
+            placeholder="Search…"
+            className="w-full bg-[#131217] border border-[#24212C] rounded-md pl-7 pr-2.5 py-1 text-[11.5px] text-[#F5F3EF] placeholder-[#6B6678] focus:outline-none focus:border-[#E07A5F]/70 transition-colors"
           />
         </div>
       </div>
 
-      {/* Project List */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1.5 min-h-0">
-        <div className="px-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+      {/* Clean Project List */}
+      <div className="flex-1 overflow-y-auto py-2.5 min-h-0">
+        <div className="px-3 pb-1.5 flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.06em] text-[#6B6678]">
           <span>Projects</span>
-          <span className="font-mono text-slate-400">{projects.length}</span>
+          <span className="font-mono text-[#9E99A8]">{projects.length}</span>
         </div>
 
         {loadingProjects && projects.length === 0 ? (
-          <div className="space-y-2 px-1">
+          <div className="space-y-1 px-2">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-14 rounded-lg bg-[#111827] animate-pulse border border-[#1E293B]" />
+              <div key={i} className="h-10 rounded bg-[#131217] animate-pulse" />
             ))}
           </div>
         ) : projects.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#1E293B] bg-[#0B1220]/60 p-4 text-center">
-            <p className="text-xs text-slate-400">
+          <div className="px-3 py-6 text-center">
+            <p className="text-[11px] text-[#9E99A8]">
               {searchQuery ? 'No matching projects.' : 'No briefs yet.'}
             </p>
-            {!searchQuery && (
-              <p className="text-[11px] text-slate-500 mt-1">
-                Click <span className="text-sky-300 font-medium">+ New Project</span> to analyze a client request.
-              </p>
-            )}
           </div>
         ) : (
-          projects.map((proj) => {
-            const isActive = proj.id === activeProjectId
-            const statusMeta =
-              PROJECT_STATUS_META[proj.status] || PROJECT_STATUS_META.needs_clarification
-            return (
-              <div
-                key={proj.id}
-                onClick={() => onSelectProject(proj.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') onSelectProject(proj.id)
-                }}
-                className={`group relative rounded-lg border px-2.5 py-2.5 cursor-pointer transition-colors ${
-                  isActive
-                    ? 'bg-sky-500/10 border-sky-500/40'
-                    : 'bg-[#111827]/70 border-[#1E293B] hover:bg-[#111827] hover:border-slate-700'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`h-2 w-2 rounded-full shrink-0 ${statusMeta.dot}`}
-                      title={statusMeta.label}
-                    />
-                    <span
-                      className={`text-xs font-semibold truncate ${
-                        isActive ? 'text-white' : 'text-slate-200'
-                      }`}
-                    >
-                      {proj.title}
-                    </span>
+          <div className="space-y-0.5 px-1.5">
+            {projects.map((proj) => {
+              const isActive = proj.id === activeProjectId
+              const statusMeta =
+                PROJECT_STATUS_META[proj.status] || PROJECT_STATUS_META.needs_clarification
+              return (
+                <div
+                  key={proj.id}
+                  onClick={() => onSelectProject(proj.id)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') onSelectProject(proj.id)
+                  }}
+                  className={`group relative flex items-center justify-between gap-1.5 rounded-md px-2.5 py-2 cursor-pointer transition-colors ${
+                    isActive
+                      ? 'bg-[#1A1821] text-[#F5F3EF]'
+                      : 'text-[#9E99A8] hover:bg-[#131217] hover:text-[#F5F3EF]'
+                  }`}
+                >
+                  {/* Burnished Copper active left indicator bar */}
+                  {isActive && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r bg-[#E07A5F]" />
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusMeta.dot}`}
+                        title={statusMeta.label}
+                      />
+                      <span className="text-[12px] font-medium truncate">
+                        {proj.title}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 pl-3 flex items-center justify-between text-[10px] text-[#6B6678]">
+                      <span className="truncate">{proj.client_name || 'Client TBC'}</span>
+                      <span className="font-mono shrink-0 ml-1">v{proj.current_version}</span>
+                    </div>
                   </div>
+
                   <button
                     type="button"
                     aria-label={`Delete ${proj.title}`}
@@ -112,70 +127,32 @@ export default function LeftRail({
                       e.stopPropagation()
                       onDeleteProject(proj.id, proj.title)
                     }}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-500 hover:text-rose-400 transition-all"
+                    className="opacity-0 group-hover:opacity-100 p-1 rounded text-[#6B6678] hover:text-[#F43F5E] transition-opacity shrink-0"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3 w-3" />
                   </button>
                 </div>
-
-                <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-slate-400">
-                  <span className="truncate">{proj.client_name || 'Client TBC'}</span>
-                  <span className="font-mono text-slate-500 shrink-0">
-                    v{proj.current_version} · {formatShortDate(proj.updated_at)}
-                  </span>
-                </div>
-
-                <div className="mt-1.5 flex items-center gap-2 text-[10px] font-mono">
-                  <span className="text-emerald-400">{proj.confirmed_count}C</span>
-                  <span className="text-amber-400">{proj.unclear_count}U</span>
-                  <span className="text-rose-400">{proj.missing_count}M</span>
-                  {proj.risk_count > 0 && (
-                    <span className="ml-auto rounded bg-rose-500/15 px-1 text-[9.5px] text-rose-300 border border-rose-500/25">
-                      {proj.risk_count} risk{proj.risk_count > 1 ? 's' : ''}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )
-          })
+              )
+            })}
+          </div>
         )}
       </div>
 
-      {/* Telemetry + Profile */}
-      <div className="p-3 border-t border-[#1E293B] space-y-2.5 bg-[#0F172A]">
-        <PipelineTelemetry telemetry={activeTelemetry} pipelineStatus={pipelineStatus} />
-
-        <div className="rounded-lg bg-[#111827] border border-[#1E293B] px-2.5 py-2 flex items-center gap-2.5">
-          {clerkEnabled ? (
-            <UserButton
-              appearance={{
-                elements: { avatarBox: 'h-7 w-7' },
-              }}
-            />
-          ) : (
-            <div className="h-7 w-7 shrink-0 rounded-full bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-[11px] font-bold text-sky-300">
-              {(user?.name || 'L')[0]}
+      {/* Clean User Footer */}
+      <div className="relative p-2.5 border-t border-[#24212C] bg-[#0C0B0E]">
+        {settingsOpen && !clerkEnabled && devUsers && (
+          <div className="absolute bottom-full left-2 right-2 mb-1.5 rounded-md border border-[#24212C] bg-[#131217] p-2 space-y-1.5 z-20">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#9E99A8]">
+              Workspace Account
             </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="text-[11.5px] font-semibold text-slate-200 truncate">
-              {user?.name || 'Local User'}
-            </div>
-            <div className="text-[10px] text-slate-500 truncate">
-              {clerkEnabled ? user?.email || 'Clerk authenticated' : 'Dev session (owner scoped)'}
-            </div>
-          </div>
-        </div>
-
-        {/* Convenient owner-isolation switcher when Clerk keys aren't set yet */}
-        {!clerkEnabled && devUsers && (
-          <div className="flex items-center gap-1.5 px-1">
-            <Users className="h-3 w-3 text-slate-500 shrink-0" />
             <select
               value={user?.id}
-              onChange={(e) => switchDevUser(e.target.value)}
+              onChange={(e) => {
+                switchDevUser(e.target.value)
+                setSettingsOpen(false)
+              }}
               aria-label="Switch local owner account"
-              className="flex-1 bg-[#0B1220] border border-[#1E293B] rounded px-1.5 py-1 text-[10px] text-slate-300 focus:outline-none focus:border-sky-500/60"
+              className="w-full bg-[#0C0B0E] border border-[#24212C] rounded px-2 py-1 text-[11px] text-[#F5F3EF] focus:outline-none focus:border-[#E07A5F]/60"
             >
               {devUsers.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -185,6 +162,41 @@ export default function LeftRail({
             </select>
           </div>
         )}
+
+        <div className="flex items-center gap-2 px-1 py-0.5">
+          {clerkEnabled ? (
+            <UserButton
+              appearance={{
+                elements: { avatarBox: 'h-6 w-6' },
+              }}
+            />
+          ) : (
+            <div className="h-6 w-6 shrink-0 rounded-full bg-[#131217] border border-[#E07A5F]/40 flex items-center justify-center text-[10px] font-semibold text-[#E07A5F]">
+              {(user?.name || 'L')[0]}
+            </div>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-medium text-[#F5F3EF] truncate">
+              {user?.name || 'Local User'}
+            </div>
+            <div className="text-[9.5px] text-[#6B6678] truncate">
+              {clerkEnabled ? user?.email || 'Authenticated' : 'Workspace Member'}
+            </div>
+          </div>
+
+          {!clerkEnabled && (
+            <button
+              type="button"
+              onClick={() => setSettingsOpen((v) => !v)}
+              title="Switch workspace account"
+              className="p-1 rounded text-[#9E99A8] hover:text-[#F5F3EF] hover:bg-[#1A1821] transition-colors"
+              aria-label="Account settings"
+            >
+              <Settings className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   )
