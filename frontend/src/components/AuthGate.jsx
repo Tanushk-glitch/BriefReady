@@ -1,4 +1,4 @@
-import { SignIn, SignUp } from '@clerk/clerk-react'
+import { SignIn, SignUp } from '@clerk/react'
 import { ArrowLeft, CheckCircle2, Info, Loader2, ShieldCheck, Sparkles } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import { useAuthBridge } from '../hooks/useAuthContext'

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { useAuth, useClerk, useUser } from '@clerk/clerk-react'
+import { useAuth, useClerk, useUser } from '@clerk/react'
 import { startDemoSessionRequest } from '../lib/api'
 
 const AuthBridgeContext = createContext(null)

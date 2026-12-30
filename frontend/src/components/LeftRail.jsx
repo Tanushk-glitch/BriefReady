@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { UserButton } from '@clerk/clerk-react'
+import { UserButton } from '@clerk/react'
 import { Plus, Search, Settings, Trash2, X } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import { PROJECT_STATUS_META } from '../lib/constants'
