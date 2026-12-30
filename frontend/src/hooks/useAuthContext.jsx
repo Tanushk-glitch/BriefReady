@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useAuth, useClerk, useUser } from '@clerk/react'
 import { startDemoSessionRequest } from '../lib/api'
+
+const CLERK_LOAD_TIMEOUT_MS = 9000
 
 const AuthBridgeContext = createContext(null)
 
@@ -38,12 +40,57 @@ function clearStoredDemo() {
   }
 }
 
-export function ClerkAuthBridge({ children }) {
+export function ClerkAuthBridge({ children, onRetryCdn, activeCdnName }) {
   const { isLoaded, isSignedIn, getToken } = useAuth()
   const { user } = useUser()
-  const { signOut: clerkSignOut } = useClerk()
+  const clerk = useClerk()
+  const { signOut: clerkSignOut } = clerk
   const [demoState, setDemoState] = useState(() => loadStoredDemo())
   const [demoLoading, setDemoLoading] = useState(false)
+  const [clerkLoadError, setClerkLoadError] = useState(null)
+
+  useEffect(() => {
+    if (isLoaded && clerk?.status !== 'error') {
+      setClerkLoadError(null)
+      return undefined
+    }
+
+    if (clerk?.status === 'error') {
+      setClerkLoadError(
+        `Sign-in service failed to load via ${activeCdnName || 'CDN'}. You can retry or continue with Try Demo.`
+      )
+      return undefined
+    }
+
+    const statusPoll = setInterval(() => {
+      if (clerk?.status === 'error') {
+        setClerkLoadError(
+          `Sign-in service failed to load via ${activeCdnName || 'CDN'}. You can retry or continue with Try Demo.`
+        )
+        clearInterval(statusPoll)
+      }
+    }, 500)
+
+    const timeoutId = setTimeout(() => {
+      if (!isLoaded) {
+        setClerkLoadError(
+          'Sign-in took too long to load (possible DNS/CDN issue). You can retry or continue with Try Demo.'
+        )
+      }
+    }, CLERK_LOAD_TIMEOUT_MS)
+
+    return () => {
+      clearInterval(statusPoll)
+      clearTimeout(timeoutId)
+    }
+  }, [isLoaded, clerk, activeCdnName])
+
+  const retryClerkLoad = useCallback(() => {
+    setClerkLoadError(null)
+    if (onRetryCdn) {
+      onRetryCdn()
+    }
+  }, [onRetryCdn])
 
   const startDemoSession = useCallback(async () => {
     setDemoLoading(true)
@@ -78,13 +125,16 @@ export function ClerkAuthBridge({ children }) {
 
   const value = useMemo(() => {
     const isDemo = Boolean(demoState?.token)
+    const effectiveLoaded = isLoaded || Boolean(clerkLoadError)
     return {
       clerkEnabled: true,
-      isLoaded,
+      isLoaded: effectiveLoaded,
       isSignedIn: isSignedIn || isDemo,
       isDemo,
       demoToken: demoState?.token || null,
       demoLoading,
+      clerkLoadError,
+      retryClerkLoad,
       getToken: isDemo ? null : getToken,
       devUser: null,
       user: isDemo
@@ -103,7 +153,7 @@ export function ClerkAuthBridge({ children }) {
       signOut: signOutAll,
       switchDevUser: null,
     }
-  }, [isLoaded, isSignedIn, getToken, user, demoState, demoLoading, startDemoSession, exitDemoSession, signOutAll])
+  }, [isLoaded, clerkLoadError, retryClerkLoad, isSignedIn, getToken, user, demoState, demoLoading, startDemoSession, exitDemoSession, signOutAll])
 
   return <AuthBridgeContext.Provider value={value}>{children}</AuthBridgeContext.Provider>
 }
