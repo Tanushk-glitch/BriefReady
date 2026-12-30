@@ -39,7 +39,7 @@ class ProjectRepository:
     async def connect(self) -> None:
         settings = get_settings()
         is_prod = settings.app_env.strip().lower() in ("production", "prod")
-        uri = settings.mongodb_uri.strip()
+        uri = settings.effective_mongodb_uri
         if not uri:
             if is_prod:
                 raise RuntimeError(
@@ -52,7 +52,7 @@ class ProjectRepository:
         try:
             from motor.motor_asyncio import AsyncIOMotorClient
 
-            client = AsyncIOMotorClient(uri, serverSelectionTimeoutMS=2500)
+            client = AsyncIOMotorClient(uri, serverSelectionTimeoutMS=5000)
             await client.admin.command("ping")
             db = client[settings.mongodb_db_name]
             self._client = client

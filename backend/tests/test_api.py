@@ -472,3 +472,15 @@ def test_production_fails_closed_for_unset_clerk_and_mongodb() -> None:
             asyncio.run(ProjectRepository().connect())
 
 
+def test_railway_mongo_url_fallback_and_cors_regex() -> None:
+    railway_settings = Settings(
+        _env_file=None,
+        mongodb_uri="",
+        mongo_url="mongodb://mongo:pass@containers-us-west.railway.app:27017",
+        cors_origin_regex=r"https://.*\.vercel\.app",
+    )
+    assert railway_settings.effective_mongodb_uri == "mongodb://mongo:pass@containers-us-west.railway.app:27017"
+    assert railway_settings.cors_origin_regex == r"https://.*\.vercel\.app"
+
+
+

@@ -18,9 +18,11 @@ class Settings(BaseSettings):
     app_host: str = "0.0.0.0"
     app_port: int = 8000
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origin_regex: str = ""
 
-    # MongoDB
+    # MongoDB (supports MONGODB_URI or Railway's default MONGO_URL)
     mongodb_uri: str = ""
+    mongo_url: str = ""
     mongodb_db_name: str = "briefready"
 
     # Clerk JWT Verification
@@ -52,6 +54,10 @@ class Settings(BaseSettings):
     # AI Pipeline — RAG
     enable_rag: bool = True
     rag_max_docs: int = 4
+
+    @property
+    def effective_mongodb_uri(self) -> str:
+        return self.mongodb_uri.strip() or self.mongo_url.strip()
 
     @property
     def cors_origin_list(self) -> List[str]:
