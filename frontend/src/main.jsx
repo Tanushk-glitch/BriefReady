@@ -22,15 +22,88 @@ const CLERK_CDN_SOURCES = [
   },
 ]
 
-function isValidPublishableKey(key) {
-  if (!key || !/^pk_(test|live)_/.test(key)) return false
-  const encoded = key.replace(/^pk_(test|live)_/, '')
-  try {
-    const decoded = atob(encoded)
-    return /^[a-z0-9.-]+\.[a-z]{2,}\$$/i.test(decoded)
-  } catch {
-    return false
+function normalizeEnvValue(raw) {
+  let value = String(raw || '').trim()
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    value = value.slice(1, -1).trim()
   }
+  return value
+}
+
+function decodeBase64Flexible(input) {
+  // Handle URL-safe base64 characters and missing "=" padding (Clerk strips padding).
+  let b64 = input.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '')
+  const mod = b64.length % 4
+  if (mod === 1) {
+    throw new Error('Invalid base64 length')
+  }
+  if (mod > 0) {
+    b64 += '='.repeat(4 - mod)
+  }
+  return atob(b64)
+}
+
+function validatePublishableKey(raw) {
+  const key = normalizeEnvValue(raw)
+  if (!key) {
+    return { valid: false, key: '', prefix: null, reason: 'missing', hostValid: false }
+  }
+
+  const prefixMatch = key.match(/^(pk_(?:test|live)_)/)
+  if (!prefixMatch) {
+    return {
+      valid: false,
+      key: '',
+      prefix: 'other',
+      reason: 'expected pk_test_ or pk_live_ prefix',
+      hostValid: false,
+    }
+  }
+
+  const prefix = prefixMatch[1]
+  const encoded = key.slice(prefix.length)
+  if (!encoded) {
+    return {
+      valid: false,
+      key: '',
+      prefix,
+      reason: 'missing encoded domain payload',
+      hostValid: false,
+    }
+  }
+
+  let decoded
+  try {
+    decoded = decodeBase64Flexible(encoded)
+  } catch {
+    return {
+      valid: false,
+      key: '',
+      prefix,
+      reason: 'base64 decode failed',
+      hostValid: false,
+    }
+  }
+
+  // Strip optional trailing "$" used by Clerk publishable keys
+  const host = decoded.trim().replace(/\$$/, '')
+  const hostValid = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(host)
+
+  if (!hostValid) {
+    return {
+      valid: false,
+      key: '',
+      prefix,
+      reason: 'decoded frontend API host check failed',
+      hostValid: false,
+    }
+  }
+
+  return { valid: true, key, prefix, reason: 'ok', hostValid: true }
 }
 
 class ClerkErrorBoundary extends React.Component {
@@ -47,7 +120,10 @@ class ClerkErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error) {
-    console.warn('[BriefReady] Clerk initialization error boundary caught:', error?.code || error?.message)
+    console.warn(
+      '[BriefReady] Clerk initialization error boundary caught:',
+      error?.code || error?.message
+    )
     if (this.props.onError) {
       this.props.onError(error)
     }
@@ -61,13 +137,14 @@ class ClerkErrorBoundary extends React.Component {
   }
 }
 
-const rawPublishableKey = (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '').trim()
-const hasValidKey = isValidPublishableKey(rawPublishableKey)
+const keyCheck = validatePublishableKey(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
 
-if (rawPublishableKey && !hasValidKey) {
+if (!keyCheck.valid && keyCheck.reason !== 'missing') {
   console.warn(
-    '[BriefReady] VITE_CLERK_PUBLISHABLE_KEY appears invalid or malformed; falling back to demo/local mode instead of loading Clerk from an invalid host.'
+    `[BriefReady] VITE_CLERK_PUBLISHABLE_KEY is present (prefix=${keyCheck.prefix}, hostValid=${keyCheck.hostValid}) but failed validation: ${keyCheck.reason}.`
   )
+} else if (import.meta.env.DEV && !keyCheck.valid) {
+  console.info('[BriefReady] VITE_CLERK_PUBLISHABLE_KEY is not set; using local dev workspace mode.')
 }
 
 function Root() {
@@ -93,9 +170,21 @@ function Root() {
     })
   }, [])
 
-  if (!hasValidKey || clerkFatal) {
+  if (!keyCheck.valid) {
+    const initError =
+      keyCheck.reason === 'missing'
+        ? null
+        : `Sign-in configuration issue: VITE_CLERK_PUBLISHABLE_KEY is present but invalid (${keyCheck.reason}). You can still explore via Try Demo.`
     return (
-      <DevAuthBridge>
+      <DevAuthBridge clerkInitError={initError}>
+        <App />
+      </DevAuthBridge>
+    )
+  }
+
+  if (clerkFatal) {
+    return (
+      <DevAuthBridge clerkInitError="Sign-in service could not be initialized from the configured CDN. Please refresh to retry or explore via Try Demo.">
         <App />
       </DevAuthBridge>
     )
@@ -108,7 +197,7 @@ function Root() {
       key={activeCdn.name}
       onError={handleBoundaryError}
       fallback={
-        <DevAuthBridge>
+        <DevAuthBridge clerkInitError="Sign-in service encountered a loading error. Please refresh or explore via Try Demo.">
           <App />
         </DevAuthBridge>
       }
@@ -116,7 +205,7 @@ function Root() {
       {/* Core 3 (@clerk/react v6) reads __internal_clerkJSUrl / __internal_clerkUIUrl
           instead of the deprecated Core 2 clerkJSUrl prop. */}
       <InternalClerkProvider
-        publishableKey={rawPublishableKey}
+        publishableKey={keyCheck.key}
         __internal_clerkJSUrl={activeCdn.jsUrl}
         __internal_clerkUIUrl={activeCdn.uiUrl}
         scriptLoadTimeout={8000}

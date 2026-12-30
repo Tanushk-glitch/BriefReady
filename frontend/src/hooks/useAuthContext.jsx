@@ -163,7 +163,7 @@ const DEFAULT_DEV_USERS = [
   { id: 'dev_user_pm', name: 'Priya Nair', email: 'priya@local.briefready.dev' },
 ]
 
-export function DevAuthBridge({ children }) {
+export function DevAuthBridge({ children, clerkInitError = null }) {
   const [devSignedIn, setDevSignedIn] = useState(
     () => sessionStorage.getItem(DEV_SESSION_KEY) === '1'
   )
@@ -226,6 +226,8 @@ export function DevAuthBridge({ children }) {
       isDemo,
       demoToken: demoState?.token || null,
       demoLoading,
+      clerkLoadError: clerkInitError,
+      retryClerkLoad: null,
       getToken: null,
       devUser: isDemo ? null : activeDevUser,
       user: isDemo ? demoState.user : devSignedIn ? { ...activeDevUser, isDemo: false } : null,
@@ -243,7 +245,7 @@ export function DevAuthBridge({ children }) {
         setDevSignedIn(true)
       },
     }
-  }, [activeDevUser, devSignedIn, demoState, demoLoading, startDemoSession, exitDemoSession, signInDevLocal, signOutDev])
+  }, [activeDevUser, devSignedIn, demoState, demoLoading, clerkInitError, startDemoSession, exitDemoSession, signInDevLocal, signOutDev])
 
   return <AuthBridgeContext.Provider value={value}>{children}</AuthBridgeContext.Provider>
 }

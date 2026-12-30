@@ -179,6 +179,29 @@ export default function AuthGate({
                 )}
               </div>
               )
+            ) : clerkLoadError ? (
+              <div className="br-card rounded-3xl p-6 space-y-4">
+                <div className="flex items-start gap-2.5 rounded-2xl border border-[#F0B4CA] bg-[#FDF0F5] p-3.5 text-xs text-[#7D2949] leading-relaxed">
+                  <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#C95C84]" />
+                  <div>
+                    <p className="font-semibold">Sign-in temporarily unavailable</p>
+                    <p className="mt-1">{clerkLoadError}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onTryDemo}
+                  disabled={demoLoading}
+                  className="br-btn-demo text-xs px-4 py-2"
+                >
+                  {demoLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  Try Demo
+                </button>
+              </div>
             ) : (
               <div className="br-card rounded-3xl p-6 space-y-5">
                 <div className="flex items-start gap-2.5 rounded-2xl border border-[#F7C5AE] bg-[#FFF1EA] p-3.5 text-xs text-[#7C3A20] leading-relaxed">
