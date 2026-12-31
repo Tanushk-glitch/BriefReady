@@ -13,6 +13,7 @@ import ConfirmDialog from './components/ConfirmDialog'
 import { ProjectSkeleton } from './components/Skeletons'
 import { useAuthBridge } from './hooks/useAuthContext'
 import { createApiClient } from './lib/api'
+import { exportProjectWithFallback } from './lib/clientExport'
 
 export default function App() {
   const {
@@ -285,10 +286,14 @@ export default function App() {
     if (!activeProject) return
     setExportingFormat(format)
     try {
-      const filename = await api.exportProject(activeProject.id, format)
-      showToast(`Downloaded ${filename}`)
+      const result = await exportProjectWithFallback({
+        api,
+        project: activeProject,
+        format,
+      })
+      showToast(result.message, result.mode === 'fallback' ? 'warn' : 'ok')
     } catch (err) {
-      showToast(err.message || 'Export failed', 'err')
+      showToast(err?.message || 'Export failed', 'err')
     } finally {
       setExportingFormat(null)
     }
@@ -527,11 +532,15 @@ export default function App() {
           className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold backdrop-blur-xl br-fade-in ${
             toast.type === 'err'
               ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
-              : 'border-[#E85002]/50 bg-black/85 text-[#F9F9F9]'
+              : toast.type === 'warn'
+                ? 'border-amber-400/40 bg-amber-500/15 text-amber-100'
+                : 'border-[#E85002]/50 bg-black/85 text-[#F9F9F9]'
           }`}
         >
           {toast.type === 'err' ? (
             <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+          ) : toast.type === 'warn' ? (
+            <AlertCircle className="h-4 w-4 text-amber-300 shrink-0" />
           ) : (
             <CheckCircle2 className="h-4 w-4 text-[#E85002] shrink-0" />
           )}
