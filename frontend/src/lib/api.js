@@ -1,4 +1,4 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const API_BASE = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
 async function buildHeaders(auth, extra = {}) {
   const headers = { ...extra }
@@ -113,26 +113,36 @@ export function createApiClient(auth) {
         auth
       ),
 
-    async downloadExport(projectId, format = 'markdown', fallbackName = 'briefready-brief') {
+    async exportProject(projectId, format = 'pdf', fallbackName = 'briefready-brief') {
+      const normalizedFormat = format === 'markdown' ? 'markdown' : 'pdf'
       const headers = await buildHeaders(auth)
-      const resp = await fetch(`${API_BASE}/api/projects/${projectId}/export/${format}`, {
-        headers,
-      })
+      const resp = await fetch(
+        `${API_BASE}/api/projects/${projectId}/export/${normalizedFormat}`,
+        { headers }
+      )
       if (!resp.ok) {
         let msg = `Export failed (${resp.status})`
         try {
           const err = await resp.json()
           msg = err.detail || msg
         } catch {
-          // keep fallback
+          // keep fallback message
         }
-        throw new Error(msg)
+        const error = new Error(msg)
+        error.status = resp.status
+        throw error
       }
       const blob = await resp.blob()
       const disposition = resp.headers.get('Content-Disposition') || ''
       const match = disposition.match(/filename="?([^"]+)"?/)
-      const ext = format === 'pdf' ? 'pdf' : 'md'
-      const filename = match ? match[1] : `${fallbackName}.${ext}`
+      const ext = normalizedFormat === 'pdf' ? 'pdf' : 'md'
+      const safeFallback =
+        String(fallbackName || 'briefready-brief')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 60) || 'briefready-brief'
+      const filename = match ? match[1] : `${safeFallback}.${ext}`
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -141,6 +151,11 @@ export function createApiClient(auth) {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
+      return filename
+    },
+
+    downloadExport(projectId, format = 'markdown', fallbackName = 'briefready-brief') {
+      return this.exportProject(projectId, format, fallbackName)
     },
   }
 }
