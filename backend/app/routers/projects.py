@@ -28,6 +28,7 @@ from ..schemas import (
 )
 from ..services.exporters import export_markdown, export_pdf
 from ..services.langchain_pipeline import analyze_client_request
+from ..services.repo_context import fetch_repo_context
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -53,6 +54,7 @@ def _to_summary(p: ProjectDocument) -> ProjectSummary:
         unclear_count=p.completeness.unclear_count,
         missing_count=p.completeness.missing_count,
         risk_count=len(p.risks),
+        repo_slug=p.repo_context.repo_slug if p.repo_context and p.repo_context.repo_slug else None,
         current_version=p.current_version,
         updated_at=p.updated_at,
     )
@@ -102,6 +104,8 @@ async def create_project(
         owner_id=user.user_id,
         raw_request=payload.raw_request,
         project_title=payload.title,
+        repo_url=payload.repo_url,
+        repo_branch=payload.repo_branch,
     )
     proj_status = derive_project_status(analysis.completeness, analysis.risks)
     project = ProjectDocument(
@@ -120,6 +124,7 @@ async def create_project(
         deliverables=analysis.deliverables,
         completeness=analysis.completeness,
         telemetry=analysis.telemetry,
+        repo_context=analysis.repo_context,
         current_version=1,
     )
     project.versions.append(
@@ -157,6 +162,15 @@ async def update_project(
         project.deliverables = payload.deliverables
     if payload.clarification_questions is not None:
         project.clarification_questions = payload.clarification_questions
+    if payload.clear_repo:
+        project.repo_context = None
+        if project.telemetry is not None:
+            project.telemetry.repo_context = None
+    elif payload.repo_url is not None:
+        repo_ctx = await fetch_repo_context(payload.repo_url, payload.repo_branch)
+        project.repo_context = repo_ctx
+        if project.telemetry is not None:
+            project.telemetry.repo_context = repo_ctx
 
     project.completeness = compute_completeness(project.requirements)
     project.status = derive_project_status(project.completeness, project.risks)
@@ -211,10 +225,18 @@ async def reanalyze_project(
         if (q.answered or (q.answer_note or "").strip()) and q.source_quote
     }
 
+    effective_repo_url = payload.repo_url
+    effective_repo_branch = payload.repo_branch
+    if effective_repo_url is None and project.repo_context is not None:
+        effective_repo_url = project.repo_context.repo_url
+        effective_repo_branch = effective_repo_branch or project.repo_context.branch
+
     analysis = await analyze_client_request(
         owner_id=user.user_id,
         raw_request=payload.raw_request,
         project_title=payload.project_title or project.title,
+        repo_url=effective_repo_url,
+        repo_branch=effective_repo_branch,
     )
 
     # Restore matching manual overrides (never mutate ai_status).
@@ -258,6 +280,9 @@ async def reanalyze_project(
     project.risks = analysis.risks
     project.contradictions = analysis.contradictions
     project.missing_fields = analysis.missing_fields
+    project.repo_context = analysis.repo_context
+    if analysis.telemetry is not None:
+        project.telemetry = analysis.telemetry
     project.clarification_questions = analysis.clarification_questions
     project.deliverables = analysis.deliverables
     project.completeness = compute_completeness(project.requirements)

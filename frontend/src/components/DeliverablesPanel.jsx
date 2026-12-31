@@ -51,79 +51,79 @@ export default function DeliverablesPanel({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="br-card rounded-3xl p-5 space-y-3">
+    <div className="space-y-4">
+      <div className="br-glass p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-[#302B46]">Deliverables checklist</h2>
-            <p className="text-sm text-[#777087]">
+            <h2 className="text-sm font-bold text-[#F9F9F9]">Deliverables checklist</h2>
+            <p className="text-xs text-[#A7A7A7]">
               Track tangible outputs derived from your project requirements.
             </p>
           </div>
-          <span className="rounded-full bg-[#EEF8F3] border border-[#B6E0CC] px-3 py-1 text-xs font-bold tabular-nums text-[#1E5640]">
-            {completed} / {deliverables.length} completed ({pct}%)
+          <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-emerald-300">
+            {completed}/{deliverables.length} ({pct}%)
           </span>
         </div>
-        <div className="h-3 w-full rounded-full bg-[#F4EFFC] overflow-hidden">
+        <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#8DD1B3] to-[#CDEBDD] transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-[#C10801] via-[#E85002] to-[#D9C3AB] transition-all duration-300"
             style={{ width: `${pct}%` }}
           />
         </div>
       </div>
 
       {!readOnly && (
-        <form onSubmit={handleAdd} className="br-card rounded-3xl p-4 flex flex-col sm:flex-row gap-2.5">
+        <form onSubmit={handleAdd} className="br-glass p-3.5 flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Add a custom deliverable (e.g., API documentation)…"
-            className="br-input flex-1"
+            className="br-input flex-1 py-2 text-xs sm:text-sm"
           />
           <input
             type="text"
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
             placeholder="Category"
-            className="br-input sm:w-36"
+            className="br-input sm:w-36 py-2 text-xs sm:text-sm"
           />
           <button
             type="submit"
             disabled={adding || !newTitle.trim()}
-            className="br-btn-primary shrink-0"
+            className="br-btn-primary shrink-0 text-xs"
           >
-            <Plus className="h-4 w-4 text-[#F4BBD0]" />
+            <Plus className="h-3.5 w-3.5" />
             Add item
           </button>
         </form>
       )}
 
       {deliverables.length === 0 ? (
-        <div className="br-card rounded-3xl p-8 text-center text-sm text-[#777087]">
+        <div className="br-glass p-6 text-center text-xs sm:text-sm text-[#A7A7A7]">
           No deliverables yet. Add one above to start tracking progress.
         </div>
       ) : (
-        <div className="br-card rounded-3xl divide-y divide-[#EAE4F2]">
+        <div className="br-glass divide-y divide-[#333333]">
           {deliverables.map((del) => {
             const hint = STATUS_META[del.status_hint] || STATUS_META.unclear
             const isEditing = editingId === del.id
 
             if (isEditing && !readOnly) {
               return (
-                <div key={del.id} className="p-4 space-y-2.5 bg-[#F4EFFC]/60 first:rounded-t-3xl last:rounded-b-3xl">
+                <div key={del.id} className="p-4 space-y-2 bg-white/[0.03]">
                   <div className="grid sm:grid-cols-3 gap-2">
                     <input
                       type="text"
                       value={editDraft.title}
                       onChange={(e) => setEditDraft((d) => ({ ...d, title: e.target.value }))}
-                      className="br-input sm:col-span-2 text-sm py-2"
+                      className="br-input sm:col-span-2 text-xs sm:text-sm py-1.5"
                     />
                     <input
                       type="text"
                       value={editDraft.category}
                       onChange={(e) => setEditDraft((d) => ({ ...d, category: e.target.value }))}
-                      className="br-input text-sm py-2"
+                      className="br-input text-xs sm:text-sm py-1.5"
                     />
                   </div>
                   <input
@@ -131,21 +131,21 @@ export default function DeliverablesPanel({
                     value={editDraft.description}
                     onChange={(e) => setEditDraft((d) => ({ ...d, description: e.target.value }))}
                     placeholder="Description"
-                    className="br-input text-sm py-2"
+                    className="br-input text-xs sm:text-sm py-1.5"
                   />
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => saveEdit(del.id)}
-                      className="br-btn-primary py-1.5 text-xs"
+                      className="br-btn-primary py-1 text-xs"
                     >
-                      <Check className="h-3.5 w-3.5 text-[#CDEBDD]" />
+                      <Check className="h-3.5 w-3.5" />
                       Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="br-btn-secondary py-1.5 text-xs"
+                      className="br-btn-secondary py-1 text-xs"
                     >
                       <X className="h-3.5 w-3.5" />
                       Cancel
@@ -158,7 +158,7 @@ export default function DeliverablesPanel({
             return (
               <div
                 key={del.id}
-                className="p-4 flex items-start justify-between gap-3 hover:bg-[#FAF8FC] transition-colors first:rounded-t-3xl last:rounded-b-3xl"
+                className="p-3.5 flex items-start justify-between gap-3 hover:bg-white/[0.03] transition-colors"
               >
                 <label className={`flex items-start gap-3 min-w-0 flex-1 ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}>
                   <input
@@ -166,24 +166,24 @@ export default function DeliverablesPanel({
                     checked={del.completed}
                     disabled={readOnly}
                     onChange={(e) => onToggle(del.id, e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-[#B6E0CC] accent-[#348A67]"
+                    className="mt-1 h-4 w-4 rounded border-[#333333] bg-black accent-[#E85002]"
                   />
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`text-sm font-bold ${
-                          del.completed ? 'line-through text-[#9B93AD]' : 'text-[#302B46]'
+                        className={`text-xs sm:text-sm font-semibold ${
+                          del.completed ? 'line-through text-[#646464]' : 'text-[#F9F9F9]'
                         }`}
                       >
                         {del.title}
                       </span>
-                      <span className="rounded-full border border-[#C4D8F6] bg-[#EFF5FD] px-2 py-0.5 text-xs font-medium text-[#254A7C]">
+                      <span className="rounded-md border border-[#333333] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-[#A7A7A7]">
                         {del.category}
                       </span>
                       <span className={`h-2 w-2 rounded-full ${hint.dot}`} title={`Status hint: ${hint.short}`} />
                     </div>
                     {del.description && (
-                      <p className="text-xs sm:text-sm text-[#5A536C] leading-relaxed">
+                      <p className="text-xs text-[#A7A7A7] leading-relaxed">
                         {del.description}
                       </p>
                     )}
@@ -196,17 +196,17 @@ export default function DeliverablesPanel({
                       type="button"
                       onClick={() => startEdit(del)}
                       aria-label={`Edit ${del.title}`}
-                      className="p-1.5 rounded-full text-[#777087] hover:text-[#4A317A] hover:bg-[#F4EFFC] transition-colors"
+                      className="p-1.5 rounded-lg text-[#646464] hover:text-[#F9F9F9] hover:bg-white/[0.06] transition-colors"
                     >
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => onDelete(del.id)}
                       aria-label={`Delete ${del.title}`}
-                      className="p-1.5 rounded-full text-[#777087] hover:text-[#7D2949] hover:bg-[#FDF0F5] transition-colors"
+                      className="p-1.5 rounded-lg text-[#646464] hover:text-rose-300 hover:bg-rose-500/15 transition-colors"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}

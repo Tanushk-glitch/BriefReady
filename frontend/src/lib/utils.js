@@ -2,6 +2,49 @@ export function getEffectiveStatus(req) {
   return req.manual_override || req.ai_status || 'unclear'
 }
 
+export function validateGithubRepoUrl(rawUrl) {
+  const trimmed = (rawUrl || '').trim()
+  if (!trimmed) return { valid: true, empty: true, slug: '', error: '' }
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:' || parsed.hostname.toLowerCase() !== 'github.com') {
+      return {
+        valid: false,
+        empty: false,
+        slug: '',
+        error: 'Only public https://github.com/<owner>/<repo> URLs are supported.',
+      }
+    }
+    const parts = parsed.pathname.split('/').filter(Boolean)
+    if (parts.length < 2) {
+      return {
+        valid: false,
+        empty: false,
+        slug: '',
+        error: 'URL must include both owner and repository name.',
+      }
+    }
+    const owner = parts[0]
+    const repo = parts[1].endsWith('.git') ? parts[1].slice(0, -4) : parts[1]
+    if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) {
+      return {
+        valid: false,
+        empty: false,
+        slug: '',
+        error: 'Invalid GitHub owner or repository name.',
+      }
+    }
+    return { valid: true, empty: false, slug: `${owner}/${repo}`, error: '' }
+  } catch {
+    return {
+      valid: false,
+      empty: false,
+      slug: '',
+      error: 'Enter a valid URL starting with https://github.com/',
+    }
+  }
+}
+
 export function formatShortDate(iso) {
   if (!iso) return ''
   try {

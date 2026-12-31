@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, Menu, Sparkles } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Menu, Plus, Sparkles } from 'lucide-react'
 import LandingPage from './components/LandingPage'
 import AuthGate from './components/AuthGate'
+import AmbientMeshBackground from './components/AmbientMeshBackground'
 import AppSidebar from './components/AppSidebar'
 import BrandLogo from './components/BrandLogo'
 import DashboardView from './components/DashboardView'
@@ -40,6 +41,7 @@ export default function App() {
   const [projectTab, setProjectTab] = useState('overview')
   const [projects, setProjects] = useState([])
   const [activeProject, setActiveProject] = useState(null)
+  const [pipelineStatus, setPipelineStatus] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [loadingProject, setLoadingProject] = useState(false)
@@ -49,6 +51,7 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [toast, setToast] = useState(null)
 
   const showToast = useCallback((message, type = 'ok') => {
@@ -102,6 +105,10 @@ export default function App() {
     setActiveProject(null)
     setActiveView('overview')
     loadProjects('')
+    api
+      .getPipelineStatus()
+      .then((status) => setPipelineStatus(status))
+      .catch(() => setPipelineStatus(null))
   }, [isLoaded, isSignedIn, user?.id, isDemo])
 
   useEffect(() => {
@@ -139,9 +146,9 @@ export default function App() {
 
   if (!isLoaded) {
     return (
-      <div className="min-h-screen br-pastel-canvas flex flex-col items-center justify-center gap-3 text-sm font-medium text-[#302B46]">
+      <div className="min-h-screen br-dark-canvas flex flex-col items-center justify-center gap-3 text-sm font-medium text-[#F9F9F9]">
         <BrandLogo />
-        <span>Loading BriefReady…</span>
+        <span className="font-mono text-xs text-[#A7A7A7]">Loading BriefReady…</span>
       </div>
     )
   }
@@ -151,7 +158,7 @@ export default function App() {
       return (
         <AuthGate
           mode={publicScreen}
-          onSwitchMode={setPublicScreen}
+          onSwitchMode={(next) => setPublicScreen(next)}
           onBackHome={() => setPublicScreen('landing')}
           onTryDemo={handleTryDemo}
           demoLoading={demoLoading}
@@ -159,6 +166,7 @@ export default function App() {
         />
       )
     }
+
     return (
       <LandingPage
         onGetStarted={() => setPublicScreen('sign-up')}
@@ -174,37 +182,19 @@ export default function App() {
     if (activeView === 'reanalyze' && activeProject) {
       const updated = await api.reanalyzeProject(activeProject.id, payload)
       setActiveProject(updated)
+      await loadProjects(searchQuery)
       setActiveView('project')
       setProjectTab('analysis')
-      await loadProjects(searchQuery)
-      showToast(`Re-analyzed and saved as v${updated.current_version}`)
+      showToast(`Re-analyzed request · saved v${updated.current_version}`)
       return
     }
+
     const created = await api.createProject(payload)
+    await loadProjects(searchQuery)
     setActiveProject(created)
     setActiveView('project')
     setProjectTab('overview')
-    await loadProjects(searchQuery)
-    showToast(`Created brief: ${created.title}`)
-  }
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return
-    setDeleting(true)
-    try {
-      await api.deleteProject(deleteTarget.id)
-      if (activeProject?.id === deleteTarget.id) {
-        setActiveProject(null)
-        setActiveView('overview')
-      }
-      await loadProjects(searchQuery)
-      showToast(`Deleted "${deleteTarget.title}"`)
-      setDeleteTarget(null)
-    } catch (err) {
-      showToast(err.message || 'Could not delete project', 'err')
-    } finally {
-      setDeleting(false)
-    }
+    showToast(`Created "${created.title}"`)
   }
 
   const handleOverrideRequirement = async (reqId, payload) => {
@@ -214,11 +204,7 @@ export default function App() {
       const updated = await api.overrideRequirement(activeProject.id, reqId, payload)
       setActiveProject(updated)
       await loadProjects(searchQuery)
-      showToast(
-        payload.manual_override
-          ? 'Updated requirement status (original preserved)'
-          : 'Restored original status'
-      )
+      showToast(payload.manual_override ? 'Requirement status updated' : 'Restored original status')
     } catch (err) {
       showToast(err.message || 'Could not update requirement', 'err')
     } finally {
@@ -231,9 +217,9 @@ export default function App() {
     try {
       const updated = await api.answerQuestion(activeProject.id, questionId, payload)
       setActiveProject(updated)
-      showToast(payload.answered ? 'Question marked answered' : 'Question reopened')
+      showToast(payload.answered ? 'Answer logged' : 'Question reopened')
     } catch (err) {
-      showToast(err.message || 'Could not save answer', 'err')
+      showToast(err.message || 'Could not update question', 'err')
     }
   }
 
@@ -244,7 +230,7 @@ export default function App() {
       const updated = await api.updateProject(activeProject.id, payload)
       setActiveProject(updated)
       await loadProjects(searchQuery)
-      showToast(`Saved brief version v${updated.current_version}`)
+      showToast(`Saved brief v${updated.current_version}`)
     } catch (err) {
       showToast(err.message || 'Could not save brief', 'err')
     } finally {
@@ -278,7 +264,7 @@ export default function App() {
     try {
       const updated = await api.updateDeliverable(activeProject.id, delId, payload)
       setActiveProject(updated)
-      showToast('Updated deliverable')
+      showToast('Deliverable updated')
     } catch (err) {
       showToast(err.message || 'Could not update deliverable', 'err')
     }
@@ -289,7 +275,7 @@ export default function App() {
     try {
       const updated = await api.deleteDeliverable(activeProject.id, delId)
       setActiveProject(updated)
-      showToast('Removed deliverable')
+      showToast('Deliverable removed')
     } catch (err) {
       showToast(err.message || 'Could not remove deliverable', 'err')
     }
@@ -299,12 +285,32 @@ export default function App() {
     if (!activeProject) return
     setExportingFormat(format)
     try {
-      await api.downloadExport(activeProject.id, format, activeProject.title)
-      showToast(`Exported ${format.toUpperCase()} brief`)
+      const filename = await api.exportProject(activeProject.id, format)
+      showToast(`Downloaded ${filename}`)
     } catch (err) {
       showToast(err.message || 'Export failed', 'err')
     } finally {
       setExportingFormat(null)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await api.deleteProject(deleteTarget.id)
+      const deletedId = deleteTarget.id
+      setDeleteTarget(null)
+      if (activeProject?.id === deletedId) {
+        setActiveProject(null)
+        setActiveView('projects')
+      }
+      await loadProjects(searchQuery)
+      showToast('Project deleted')
+    } catch (err) {
+      showToast(err.message || 'Could not delete project', 'err')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -313,13 +319,31 @@ export default function App() {
     if (view !== 'project') setActiveProject(null)
   }
 
+  const topTitle =
+    activeView === 'overview'
+      ? 'Workspace Overview'
+      : activeView === 'projects'
+        ? 'My Projects'
+        : activeView === 'create'
+          ? 'New Project Brief'
+          : activeView === 'reanalyze'
+            ? 'Re-Analyze Request'
+            : activeView === 'settings'
+              ? 'Settings & Telemetry'
+              : activeProject?.title || 'Project Workspace'
+
   return (
-    <div className="min-h-screen flex br-pastel-canvas text-[#302B46]">
-      {/* Desktop Frosted White Sidebar */}
-      <div className="hidden lg:block sticky top-0 h-screen shrink-0">
+    <div className="relative min-h-screen flex br-dark-canvas text-[#FFE2D2]">
+      <AmbientMeshBackground />
+      {/* Desktop Collapsible Frosted Sidebar */}
+      <div className="hidden lg:block sticky top-0 h-screen shrink-0 z-20">
         <AppSidebar
           activeView={activeView}
           projectCount={projects.length}
+          pipelineStatus={pipelineStatus}
+          repoContext={activeProject?.repo_context || null}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onNavigate={handleSidebarNavigate}
           onSignOutClick={handleSignOutClick}
         />
@@ -329,13 +353,15 @@ export default function App() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#302B46]/35 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="relative z-10 h-full">
             <AppSidebar
               activeView={activeView}
               projectCount={projects.length}
+              pipelineStatus={pipelineStatus}
+              repoContext={activeProject?.repo_context || null}
               onNavigate={handleSidebarNavigate}
               onCloseMobile={() => setMobileMenuOpen(false)}
               onSignOutClick={handleSignOutClick}
@@ -345,32 +371,62 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile Header */}
-        <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/90 backdrop-blur border-b border-[#EAE4F2] px-4 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open navigation menu"
-            className="p-2 rounded-full text-[#302B46] hover:bg-[#FDF0F5]"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <BrandLogo />
-          <div className="w-9" />
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+        {/* Slim Top Bar */}
+        <header className="sticky top-0 z-30 h-12 bg-[#1A0C12]/45 backdrop-blur-2xl border-b border-[#FFE2D2]/[0.14] px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden p-1.5 rounded-lg text-[#A7A7A7] hover:bg-white/[0.06] hover:text-[#F9F9F9]"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <span className="text-xs sm:text-sm font-semibold text-[#F9F9F9] truncate">
+              {topTitle}
+            </span>
+            {activeView === 'project' && activeProject?.current_version != null && (
+              <span className="hidden sm:inline-flex rounded-md border border-[#333333] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#D9C3AB]">
+                v{activeProject.current_version}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {pipelineStatus?.database_mode && (
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-[#333333] bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-[#A7A7A7]">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {pipelineStatus.database_mode === 'mongodb' ? 'mongodb' : 'local-mem'}
+              </span>
+            )}
+            {!isDemo && activeView !== 'create' && (
+              <button
+                type="button"
+                onClick={() => setActiveView('create')}
+                className="br-btn-primary py-1 px-3 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Brief
+              </button>
+            )}
+          </div>
         </header>
 
-        {/* Global Demo Banner (Lavender) */}
+        {/* Global Demo Banner */}
         {isDemo && (
-          <div className="bg-gradient-to-r from-[#F4EFFC] via-[#FDF0F5] to-[#EFF5FD] border-b border-[#DCCCF5] px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#4A317A]">
+          <div className="bg-white/[0.04] border-b border-[#D9C3AB]/25 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#D9C3AB]">
             <span className="inline-flex items-center gap-2 font-medium">
-              <Sparkles className="h-4 w-4 text-[#6B4CB0]" />
-              <strong>DEMO MODE:</strong> Exploring a read-only sample workspace isolated from real user accounts.
+              <Sparkles className="h-3.5 w-3.5 text-[#E85002]" />
+              <strong className="font-mono uppercase tracking-wide">DEMO MODE:</strong>
+              <span className="text-[#A7A7A7]">
+                Read-only sample workspace isolated from real user accounts.
+              </span>
             </span>
             <button
               type="button"
               onClick={handleSignOutClick}
-              className="font-bold text-[#302B46] underline underline-offset-2 hover:text-[#4A317A]"
+              className="font-semibold text-[#E85002] hover:text-[#F16001] underline underline-offset-2"
             >
               Sign in to save your own
             </button>
@@ -407,6 +463,8 @@ export default function App() {
               initialTitle={activeProject.title}
               initialClient={activeProject.client_name}
               initialRequest={activeProject.raw_request}
+              initialRepoUrl={activeProject.repo_context?.repo_url || ''}
+              initialRepoBranch={activeProject.repo_context?.branch || ''}
               onCancel={() => setActiveView('project')}
               onSubmit={handleCreateOrReanalyze}
             />
@@ -466,16 +524,16 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full border px-5 py-3 text-sm font-semibold shadow-elevated br-fade-in ${
+          className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold backdrop-blur-xl br-fade-in ${
             toast.type === 'err'
-              ? 'border-[#F0B4CA] bg-[#FDF0F5] text-[#7D2949]'
-              : 'border-[#302B46] bg-[#302B46] text-white'
+              ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+              : 'border-[#E85002]/50 bg-black/85 text-[#F9F9F9]'
           }`}
         >
           {toast.type === 'err' ? (
-            <AlertCircle className="h-4 w-4 text-[#C95C84] shrink-0" />
+            <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 text-[#CDEBDD] shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-[#E85002] shrink-0" />
           )}
           <span>{toast.message}</span>
         </div>

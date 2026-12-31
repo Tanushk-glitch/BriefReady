@@ -193,6 +193,20 @@ class AgentStageStatus(BaseModel):
     detail: str = ""
 
 
+class RepoReferenceContext(BaseModel):
+    repo_url: str
+    repo_slug: str = ""
+    branch: str = ""
+    status: str = "not_attached"  # "linked" | "unreachable" | "invalid" | "not_attached"
+    status_detail: str = "Not attached"
+    description: str = ""
+    primary_language: str = ""
+    topics: List[str] = Field(default_factory=list)
+    file_paths: List[str] = Field(default_factory=list)
+    readme_excerpt: str = ""
+    detected_stack: List[str] = Field(default_factory=list)
+
+
 class PipelineTelemetry(BaseModel):
     engine: str  # "langchain+llm" | "heuristic_fallback"
     model_name: str
@@ -200,6 +214,7 @@ class PipelineTelemetry(BaseModel):
     total_latency_ms: int = 0
     analyzed_at: datetime = Field(default_factory=utc_now)
     stages: List[AgentStageStatus] = Field(default_factory=list)
+    repo_context: Optional[RepoReferenceContext] = None
 
 
 class AnalyzeRequest(BaseModel):
@@ -207,6 +222,8 @@ class AnalyzeRequest(BaseModel):
     project_title: Optional[str] = Field(default=None, max_length=160)
     project_id: Optional[str] = None
     client_name: Optional[str] = Field(default=None, max_length=120)
+    repo_url: Optional[str] = Field(default=None, max_length=300)
+    repo_branch: Optional[str] = Field(default=None, max_length=120)
 
 
 class AnalyzeResponse(BaseModel):
@@ -223,6 +240,7 @@ class AnalyzeResponse(BaseModel):
     completeness: HeuristicCompleteness
     telemetry: PipelineTelemetry
     rag_context_used: List[str] = Field(default_factory=list)
+    repo_context: Optional[RepoReferenceContext] = None
 
 
 class ProjectVersion(BaseModel):
@@ -256,6 +274,7 @@ class ProjectDocument(BaseModel):
     deliverables: List[DeliverableItem] = Field(default_factory=list)
     completeness: HeuristicCompleteness
     telemetry: Optional[PipelineTelemetry] = None
+    repo_context: Optional[RepoReferenceContext] = None
     current_version: int = 1
     versions: List[ProjectVersion] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utc_now)
@@ -273,6 +292,7 @@ class ProjectSummary(BaseModel):
     unclear_count: int
     missing_count: int
     risk_count: int
+    repo_slug: Optional[str] = None
     current_version: int
     updated_at: datetime
 
@@ -281,6 +301,8 @@ class ProjectCreateRequest(BaseModel):
     raw_request: str = Field(..., min_length=10, max_length=25000)
     title: Optional[str] = Field(default=None, max_length=160)
     client_name: Optional[str] = Field(default="", max_length=120)
+    repo_url: Optional[str] = Field(default=None, max_length=300)
+    repo_branch: Optional[str] = Field(default=None, max_length=120)
 
 
 class ProjectUpdateRequest(BaseModel):
@@ -289,6 +311,9 @@ class ProjectUpdateRequest(BaseModel):
     brief: Optional[EditableBrief] = None
     deliverables: Optional[List[DeliverableItem]] = None
     clarification_questions: Optional[List[ClarificationQuestion]] = None
+    repo_url: Optional[str] = Field(default=None, max_length=300)
+    repo_branch: Optional[str] = Field(default=None, max_length=120)
+    clear_repo: bool = False
     change_summary: str = Field(default="Updated brief details", max_length=240)
     save_version: bool = True
 

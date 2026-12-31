@@ -32,40 +32,40 @@ export default function SourceTraceView({
   }, [rawRequest, requirements, vagueTerms])
 
   return (
-    <section className="br-card rounded-3xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-[#EAE4F2] flex flex-wrap items-center justify-between gap-2">
+    <section className="br-glass overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#333333] flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-[#302B46]">Original client request</h2>
-          <p className="text-xs text-[#777087]">
+          <h2 className="text-sm font-bold text-[#F9F9F9]">Original client request</h2>
+          <p className="text-xs text-[#646464]">
             Highlighted phrases link directly to extracted findings.
           </p>
         </div>
 
         {!readOnly && onOpenReanalyze && (
           <button type="button" onClick={onOpenReanalyze} className="br-btn-secondary py-1.5 text-xs">
-            <Edit3 className="h-3.5 w-3.5 text-[#6B4CB0]" />
+            <Edit3 className="h-3.5 w-3.5 text-[#E85002]" />
             Edit &amp; re-analyze
           </button>
         )}
       </div>
 
-      <div className="px-5 py-2 border-b border-[#EAE4F2] bg-[#FAF8FC] flex flex-wrap items-center gap-4 text-xs font-medium text-[#5A536C]">
+      <div className="px-4 py-2 border-b border-[#333333] bg-white/[0.02] flex flex-wrap items-center gap-4 text-[11px] font-medium text-[#A7A7A7]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#348A67]" /> Confirmed
+          <span className="h-2 w-2 rounded-full bg-emerald-400" /> Confirmed
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D97A52]" /> Needs clarification / vague
+          <span className="h-2 w-2 rounded-full bg-amber-400" /> Needs clarification / vague
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#C95C84]" /> Missing info
+          <span className="h-2 w-2 rounded-full bg-rose-400" /> Missing info
         </span>
       </div>
 
-      <div className="p-4 sm:p-5 overflow-x-auto max-h-[420px] overflow-y-auto">
-        <div className="text-sm leading-7 text-[#302B46]">
+      <div className="p-4 overflow-x-auto max-h-[420px] overflow-y-auto bg-black/40">
+        <div className="text-xs sm:text-sm leading-7 text-[#F9F9F9]">
           {lines.map((lineSegs, lineIdx) => (
             <div key={lineIdx} className="flex items-start gap-3">
-              <span className="w-6 shrink-0 select-none text-right font-mono text-xs leading-7 text-[#9B93AD]">
+              <span className="w-6 shrink-0 select-none text-right font-mono text-[11px] leading-7 text-[#646464]">
                 {lineIdx + 1}
               </span>
               <div className="min-w-0 flex-1 whitespace-pre-wrap break-words">
@@ -80,7 +80,7 @@ export default function SourceTraceView({
                     const isSelected = seg.reqId && seg.reqId === activeReqId
                     const isNestedVague = Boolean(seg.vagueTerm)
                     const styleClass = isNestedVague
-                      ? 'bg-[#FFF1EA] border-b-2 border-dashed border-[#D97A52] text-[#5F2914] font-medium'
+                      ? 'bg-amber-500/15 border-b border-dashed border-amber-400 text-amber-200 font-medium'
                       : isSelected
                         ? meta.highlightActive
                         : meta.highlight
@@ -107,8 +107,8 @@ export default function SourceTraceView({
       </div>
 
       {vagueTerms && vagueTerms.length > 0 && (
-        <div className="px-5 py-3 border-t border-[#EAE4F2] bg-[#FFF1EA]/80 space-y-2">
-          <div className="text-xs font-bold text-[#7C3A20]">
+        <div className="px-4 py-3 border-t border-[#333333] bg-amber-500/[0.06] space-y-2">
+          <div className="text-xs font-semibold text-amber-200">
             Vague language flagged ({vagueTerms.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -116,7 +116,7 @@ export default function SourceTraceView({
               <span
                 key={vt.id}
                 title={`${vt.reason} — ${vt.suggested_clarification}`}
-                className="rounded-full border border-[#F7C5AE] bg-white px-2.5 py-0.5 font-mono text-xs text-[#7C3A20]"
+                className="rounded-md border border-amber-500/30 bg-black/50 px-2 py-0.5 font-mono text-[11px] text-amber-200"
               >
                 &ldquo;{vt.term}&rdquo;
               </span>

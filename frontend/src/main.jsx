@@ -22,6 +22,29 @@ const CLERK_CDN_SOURCES = [
   },
 ]
 
+const CLERK_DARK_APPEARANCE = {
+  variables: {
+    colorPrimary: '#F15A3A',
+    colorBackground: '#1A0C12',
+    colorText: '#FFE2D2',
+    colorTextSecondary: 'rgba(255, 226, 210, 0.72)',
+    colorInputBackground: 'rgba(255, 226, 210, 0.06)',
+    colorInputText: '#FFE2D2',
+    borderRadius: '0.85rem',
+  },
+  elements: {
+    card: 'bg-[#1A0C12]/70 border border-[#FFE2D2]/15 shadow-none backdrop-blur-2xl',
+    headerTitle: 'text-[#FFE2D2]',
+    headerSubtitle: 'text-[#FFE2D2]/70',
+    socialButtonsBlockButton:
+      'border border-[#FFE2D2]/15 bg-[#FFE2D2]/[0.06] text-[#FFE2D2] hover:bg-[#FFE2D2]/[0.12]',
+    formFieldInput:
+      'border-[#FFE2D2]/15 bg-[#FFE2D2]/[0.06] text-[#FFE2D2] focus:border-[#F15A3A]',
+    formButtonPrimary: 'bg-[#F15A3A] hover:bg-[#FF7052] text-[#FFFFFF]',
+    footerActionLink: 'text-[#FF9B77] hover:text-[#FFE2D2]',
+  },
+}
+
 function normalizeEnvValue(raw) {
   let value = String(raw || '').trim()
   if (
@@ -206,6 +229,7 @@ function Root() {
           instead of the deprecated Core 2 clerkJSUrl prop. */}
       <InternalClerkProvider
         publishableKey={keyCheck.key}
+        appearance={CLERK_DARK_APPEARANCE}
         __internal_clerkJSUrl={activeCdn.jsUrl}
         __internal_clerkUIUrl={activeCdn.uiUrl}
         scriptLoadTimeout={8000}

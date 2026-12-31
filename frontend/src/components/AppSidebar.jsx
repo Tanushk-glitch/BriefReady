@@ -1,5 +1,7 @@
 import { UserButton } from '@clerk/react'
 import {
+  ChevronLeft,
+  ChevronRight,
   FolderKanban,
   LayoutDashboard,
   LogOut,
@@ -9,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import BrandLogo from './BrandLogo'
+import PipelineTelemetry from './PipelineTelemetry'
 import { useAuthBridge } from '../hooks/useAuthContext'
 
 const NAV_ITEMS = [
@@ -21,6 +24,10 @@ const NAV_ITEMS = [
 export default function AppSidebar({
   activeView,
   projectCount,
+  pipelineStatus,
+  repoContext,
+  collapsed = false,
+  onToggleCollapse,
   onNavigate,
   onCloseMobile,
   onSignOutClick,
@@ -33,43 +40,65 @@ export default function AppSidebar({
   }
 
   return (
-    <aside className="flex flex-col h-full w-64 bg-white/90 backdrop-blur border-r border-[#EAE4F2] text-[#302B46] shrink-0">
+    <aside
+      className={`flex flex-col h-full bg-[#1A0C12]/45 backdrop-blur-2xl border-r border-[#FFE2D2]/[0.14] text-[#FFE2D2] shrink-0 transition-all duration-200 ${
+        collapsed ? 'w-[68px]' : 'w-60'
+      }`}
+    >
       {/* Header */}
-      <div className="h-[72px] px-5 border-b border-[#EAE4F2] flex items-center justify-between">
+      <div className="h-12 px-3.5 border-b border-[#333333] flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => handleNav('overview')}
-          className="text-left focus:outline-none rounded-lg"
+          className="text-left focus:outline-none rounded-lg min-w-0"
+          title="BriefReady"
         >
-          <BrandLogo showTagline />
+          <BrandLogo compact={collapsed} />
         </button>
-        {onCloseMobile && (
+
+        {onCloseMobile ? (
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-full text-[#777087] hover:bg-[#FDF0F5] hover:text-[#302B46] transition-colors"
+            className="lg:hidden p-1.5 rounded-lg text-[#A7A7A7] hover:bg-white/[0.08] hover:text-[#F9F9F9] transition-colors"
             aria-label="Close navigation menu"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
+        ) : (
+          onToggleCollapse && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="hidden lg:inline-flex p-1 rounded-lg text-[#646464] hover:bg-white/[0.06] hover:text-[#F9F9F9] transition-colors"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {collapsed ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" />
+              )}
+            </button>
+          )
         )}
       </div>
 
-      {/* Demo Mode Notice (Lavender for AI / Demo) */}
-      {isDemo && (
-        <div className="mx-3.5 mt-4 rounded-2xl border border-[#DCCCF5] bg-gradient-to-br from-[#F4EFFC] to-[#FDF0F5] p-3.5 space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4A317A]">
-            <Sparkles className="h-3.5 w-3.5 text-[#6B4CB0]" />
+      {/* Demo Mode Notice */}
+      {isDemo && !collapsed && (
+        <div className="mx-3 mt-3 rounded-xl border border-[#D9C3AB]/30 bg-white/[0.04] p-2.5 space-y-1">
+          <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#D9C3AB]">
+            <Sparkles className="h-3 w-3 text-[#E85002]" />
             DEMO MODE
           </div>
-          <p className="text-xs text-[#594A78] leading-snug">
-            Read-only sample workspace. Sign in to create and save your own projects.
+          <p className="text-[11px] text-[#A7A7A7] leading-snug">
+            Read-only sample workspace. Sign in to create and save projects.
           </p>
         </div>
       )}
 
       {/* Primary Nav */}
-      <nav aria-label="Main navigation" className="flex-1 px-3.5 py-5 space-y-1.5 overflow-y-auto">
+      <nav aria-label="Main navigation" className="flex-1 px-2.5 py-3 space-y-1 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const isActive =
@@ -81,27 +110,35 @@ export default function AppSidebar({
               type="button"
               onClick={() => handleNav(item.id)}
               disabled={isDemo && item.id === 'create'}
-              title={isDemo && item.id === 'create' ? 'Sign in to create your own projects' : undefined}
-              className={`relative w-full flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed ${
+              title={
+                isDemo && item.id === 'create'
+                  ? 'Sign in to create your own projects'
+                  : collapsed
+                    ? item.label
+                    : undefined
+              }
+              className={`relative w-full flex items-center ${
+                collapsed ? 'justify-center px-2' : 'justify-between px-3'
+              } gap-2.5 rounded-xl py-2 text-xs sm:text-[13px] font-medium transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed ${
                 isActive
-                  ? 'bg-gradient-to-r from-[#FDF0F5] to-[#F4EFFC] text-[#302B46] font-semibold border border-[#F0CFE0]'
-                  : 'text-[#777087] hover:bg-[#FAF7FD] hover:text-[#302B46] border border-transparent'
+                  ? 'bg-[#F15A3A]/20 text-[#FFFFFF] font-semibold border border-[#F15A3A]/55'
+                  : 'text-[#FFE2D2]/70 hover:bg-[#FFE2D2]/[0.07] hover:text-[#FFE2D2] border border-transparent'
               }`}
             >
-              <span className="flex items-center gap-3">
+              <span className="flex items-center gap-2.5 min-w-0">
                 <Icon
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    isActive ? 'text-[#B0456E]' : 'text-[#8E869F]'
+                  className={`h-4 w-4 shrink-0 ${
+                    isActive ? 'text-[#E85002]' : 'text-[#646464]'
                   }`}
                 />
-                {item.label}
+                {!collapsed && <span className="truncate">{item.label}</span>}
               </span>
-              {item.id === 'projects' && (
+              {!collapsed && item.id === 'projects' && (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                     isActive
-                      ? 'bg-[#F4BBD0] text-[#5C1A35]'
-                      : 'bg-[#F4EFFC] text-[#4A317A]'
+                      ? 'bg-[#E85002] text-[#F9F9F9]'
+                      : 'bg-white/[0.06] text-[#A7A7A7]'
                   }`}
                 >
                   {projectCount}
@@ -112,39 +149,49 @@ export default function AppSidebar({
         })}
       </nav>
 
+      {/* Compact Pipeline Telemetry */}
+      {!collapsed && pipelineStatus && (
+        <div className="px-2.5 pb-2.5">
+          <PipelineTelemetry pipelineStatus={pipelineStatus} repoContext={repoContext} compact />
+        </div>
+      )}
+
       {/* Account Footer */}
-      <div className="p-3.5 border-t border-[#EAE4F2] space-y-2.5">
-        <div className="flex items-center gap-3 px-2 py-1.5">
+      <div className="p-2.5 border-t border-[#333333] space-y-2">
+        <div className={`flex items-center gap-2.5 px-1.5 py-1 ${collapsed ? 'justify-center' : ''}`}>
           {clerkEnabled && !isDemo ? (
-            <UserButton appearance={{ elements: { avatarBox: 'h-9 w-9 ring-2 ring-[#DCCCF5]' } }} />
+            <UserButton appearance={{ elements: { avatarBox: 'h-7 w-7 ring-1 ring-[#E85002]/50' } }} />
           ) : (
             <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold border ${
                 isDemo
-                  ? 'bg-[#DCCCF5] text-[#4A317A]'
-                  : 'bg-[#D8E5FA] text-[#254A7C]'
+                  ? 'bg-[#E85002]/20 text-[#F16001] border-[#E85002]/40'
+                  : 'bg-white/[0.08] text-[#D9C3AB] border-white/15'
               }`}
             >
               {(user?.name || 'U')[0]}
             </span>
           )}
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold text-[#302B46] truncate">
-              {user?.name || 'Workspace Member'}
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-[#F9F9F9] truncate">
+                {user?.name || 'Workspace Member'}
+              </div>
+              <div className="text-[11px] text-[#646464] truncate font-mono">
+                {isDemo ? 'demo (read-only)' : user?.email || 'authenticated'}
+              </div>
             </div>
-            <div className="text-xs text-[#777087] truncate">
-              {isDemo ? 'Demo visitor (read-only)' : user?.email || 'Authenticated'}
-            </div>
-          </div>
+          )}
         </div>
 
         <button
           type="button"
           onClick={onSignOutClick}
-          className="w-full flex items-center justify-center gap-2 rounded-full border border-[#EAE4F2] bg-[#FAF8FC] hover:bg-[#FDF0F5] hover:border-[#F4BBD0] px-3 py-2 text-xs font-medium text-[#302B46] transition-colors"
+          title={isDemo ? 'Exit demo & sign in' : 'Sign out'}
+          className={`w-full flex items-center justify-center gap-2 rounded-xl border border-[#333333] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#E85002]/50 px-2.5 py-1.5 text-xs font-medium text-[#A7A7A7] hover:text-[#F9F9F9] transition-colors`}
         >
-          <LogOut className="h-3.5 w-3.5 text-[#777087]" />
-          {isDemo ? 'Exit demo & sign in' : 'Sign out'}
+          <LogOut className="h-3.5 w-3.5 shrink-0" />
+          {!collapsed && <span>{isDemo ? 'Exit demo & sign in' : 'Sign out'}</span>}
         </button>
       </div>
     </aside>

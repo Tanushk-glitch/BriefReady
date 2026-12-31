@@ -23,6 +23,8 @@ async def analyze_request(
         owner_id=user.user_id,
         raw_request=payload.raw_request,
         project_title=payload.project_title,
+        repo_url=payload.repo_url,
+        repo_branch=payload.repo_branch,
     )
 
 

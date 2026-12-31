@@ -10,6 +10,7 @@ from ..database import repo
 from ..schemas import (
     ProjectDocument,
     ProjectVersion,
+    RepoReferenceContext,
     RequirementStatus,
     compute_completeness,
     derive_project_status,
@@ -65,6 +66,29 @@ async def ensure_demo_workspace_seeded() -> None:
                 project_title=spec["title"],
             )
             now = utc_now()
+            sample_repo = (
+                RepoReferenceContext(
+                    repo_url="https://github.com/Tanushk-glitch/BriefReady",
+                    repo_slug="Tanushk-glitch/BriefReady",
+                    branch="main",
+                    status="linked",
+                    status_detail="Linked (Tanushk-glitch/BriefReady @ main)",
+                    description="Evidence-backed client request analyzer and brief builder.",
+                    primary_language="Python",
+                    topics=["fastapi", "react", "tailwindcss", "mongodb"],
+                    file_paths=[
+                        "backend/app/main.py",
+                        "backend/app/schemas.py",
+                        "backend/app/services/grounding.py",
+                        "frontend/src/App.jsx",
+                    ],
+                    detected_stack=["Python", "FastAPI", "React", "Tailwind CSS"],
+                )
+                if spec["id"] == "demo_salespulse_saas"
+                else None
+            )
+            if sample_repo and analysis.telemetry:
+                analysis.telemetry.repo_context = sample_repo
             project = ProjectDocument(
                 id=spec["id"],
                 owner_id=demo_owner,
@@ -78,6 +102,7 @@ async def ensure_demo_workspace_seeded() -> None:
                 risks=analysis.risks,
                 contradictions=analysis.contradictions,
                 missing_fields=analysis.missing_fields,
+                repo_context=sample_repo,
                 clarification_questions=analysis.clarification_questions,
                 deliverables=analysis.deliverables,
                 completeness=analysis.completeness,

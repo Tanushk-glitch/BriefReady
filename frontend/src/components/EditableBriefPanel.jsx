@@ -62,12 +62,12 @@ export default function EditableBriefPanel({
   )
 
   return (
-    <div className="space-y-5">
-      <div className="br-card rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="br-glass p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <h2 className="text-base font-bold text-[#302B46]">Structured project brief</h2>
-          <p className="text-sm text-[#777087]">
-            Version <span className="font-mono font-semibold text-[#4A317A]">v{project.current_version}</span> ·
+          <h2 className="text-sm font-bold text-[#F9F9F9]">Structured project brief</h2>
+          <p className="text-xs text-[#A7A7A7]">
+            Version <span className="font-mono font-semibold text-[#D9C3AB]">v{project.current_version}</span> ·
             Fields needing client input remain flagged &ldquo;To be confirmed.&rdquo;
           </p>
         </div>
@@ -77,41 +77,41 @@ export default function EditableBriefPanel({
             type="button"
             disabled={!!exportingFormat}
             onClick={() => onExport('markdown')}
-            className="br-btn-secondary py-2 text-xs"
+            className="br-btn-secondary py-1.5 text-xs"
           >
-            <FileCode2 className="h-4 w-4 text-[#6B4CB0]" />
+            <FileCode2 className="h-3.5 w-3.5 text-[#D9C3AB]" />
             {exportingFormat === 'markdown' ? 'Exporting…' : 'Export Markdown'}
           </button>
           <button
             type="button"
             disabled={!!exportingFormat}
             onClick={() => onExport('pdf')}
-            className="br-btn-primary py-2 text-xs"
+            className="br-btn-primary py-1.5 text-xs"
           >
-            <FileDown className="h-4 w-4 text-[#F4BBD0]" />
+            <FileDown className="h-3.5 w-3.5" />
             {exportingFormat === 'pdf' ? 'Exporting…' : 'Export PDF'}
           </button>
         </div>
       </div>
 
       {missingReqs.length > 0 && (
-        <div className="rounded-3xl border border-[#F0B4CA] bg-[#FDF0F5] p-5 space-y-2">
-          <h3 className="text-sm font-bold text-[#611D38]">
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 space-y-1.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-rose-200">
             Items still requiring confirmation ({missingReqs.length})
           </h3>
-          <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[#7D2949]">
+          <ul className="list-disc pl-5 space-y-1 text-xs text-rose-200/90">
             {missingReqs.map((r) => (
               <li key={r.id}>
-                <strong>{r.title}</strong> — To be confirmed
+                <strong className="text-[#F9F9F9]">{r.title}</strong> — To be confirmed
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="br-card rounded-3xl p-5 sm:p-6 space-y-5">
+      <form onSubmit={handleSave} className="br-glass p-5 space-y-4">
         <div className="max-w-md space-y-1.5">
-          <label htmlFor="brief-client" className="block text-sm font-semibold text-[#302B46]">
+          <label htmlFor="brief-client" className="block text-xs font-semibold text-[#A7A7A7]">
             Client name
           </label>
           <input
@@ -135,11 +135,11 @@ export default function EditableBriefPanel({
             return (
               <div key={field.key} className={field.span2 ? 'sm:col-span-2 space-y-1.5' : 'space-y-1.5'}>
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor={`brief-${field.key}`} className="text-sm font-semibold text-[#302B46]">
+                  <label htmlFor={`brief-${field.key}`} className="text-xs font-semibold text-[#A7A7A7]">
                     {field.label}
                   </label>
                   {tbc && (
-                    <span className="rounded-full border border-[#F7C5AE] bg-[#FFF1EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#7C3A20]">
+                    <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
                       To be confirmed
                     </span>
                   )}
@@ -152,7 +152,7 @@ export default function EditableBriefPanel({
                     value={val}
                     onChange={(e) => handleChange(field.key, e.target.value)}
                     className={`br-input leading-relaxed resize-y ${
-                      tbc ? 'border-[#F7C5AE] bg-[#FFF1EA]/45' : ''
+                      tbc ? 'border-amber-500/30 bg-amber-500/[0.04]' : ''
                     }`}
                   />
                 ) : (
@@ -171,7 +171,7 @@ export default function EditableBriefPanel({
         </div>
 
         {!readOnly && (
-          <div className="pt-4 border-t border-[#EAE4F2] flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="pt-4 border-t border-[#333333] flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <input
               type="text"
               value={changeSummary}
@@ -179,8 +179,8 @@ export default function EditableBriefPanel({
               placeholder="Optional note for history (e.g., Locked budget after client call)"
               className="br-input flex-1"
             />
-            <button type="submit" disabled={saving || !dirty} className="br-btn-accent shrink-0">
-              <Save className="h-4 w-4" />
+            <button type="submit" disabled={saving || !dirty} className="br-btn-accent shrink-0 text-xs">
+              <Save className="h-3.5 w-3.5" />
               {saving ? 'Saving…' : `Save version v${project.current_version + 1}`}
             </button>
           </div>

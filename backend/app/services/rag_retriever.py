@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import re
 import time
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from ..config import get_settings
 from ..database import repo
-from ..schemas import AgentStageStatus
+from ..schemas import AgentStageStatus, RepoReferenceContext
 
 
 def _extract_keywords(text: str) -> List[str]:
@@ -28,7 +28,9 @@ def _extract_keywords(text: str) -> List[str]:
 
 
 async def retrieve_rag_context(
-    owner_id: str, raw_request: str
+    owner_id: str,
+    raw_request: str,
+    repo_context: Optional[RepoReferenceContext] = None,
 ) -> Tuple[List[dict], AgentStageStatus]:
     start = time.perf_counter()
     settings = get_settings()
@@ -43,19 +45,43 @@ async def retrieve_rag_context(
             detail="Disabled via ENABLE_RAG=false",
         )
 
-    keywords = _extract_keywords(raw_request)
+    enriched_text = raw_request
+    if repo_context and repo_context.status == "linked":
+        extra = " ".join(
+            [
+                repo_context.primary_language,
+                " ".join(repo_context.topics),
+                " ".join(repo_context.detected_stack),
+                repo_context.description,
+            ]
+        )
+        enriched_text = f"{raw_request}\n{extra}"
+
+    keywords = _extract_keywords(enriched_text)
     docs = await repo.fetch_rag_docs(
         owner_id=owner_id, keywords=keywords, limit=settings.rag_max_docs
     )
+    if repo_context and repo_context.status == "linked":
+        docs = list(docs) + [
+            {
+                "title": f"Reference Repo: {repo_context.repo_slug}",
+                "content": (
+                    f"Stack: {', '.join(repo_context.detected_stack) or repo_context.primary_language or 'N/A'}. "
+                    f"Key files: {', '.join(repo_context.file_paths[:10])}. "
+                    f"README: {repo_context.readme_excerpt[:300]}"
+                ),
+            }
+        ]
     latency = int((time.perf_counter() - start) * 1000)
 
     mode = "live" if repo.is_mongo else "fallback"
     source_label = "MongoDB collection" if repo.is_mongo else "In-memory playbook store"
+    repo_note = f" + repo ({repo_context.repo_slug})" if repo_context and repo_context.status == "linked" else ""
     return docs, AgentStageStatus(
         stage="rag_retriever",
         label="MongoDB RAG",
         mode=mode,
         status="ok",
         latency_ms=latency,
-        detail=f"Retrieved {len(docs)} playbooks from {source_label}",
+        detail=f"Retrieved {len(docs)} playbooks from {source_label}{repo_note}",
     )

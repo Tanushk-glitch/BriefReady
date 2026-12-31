@@ -483,4 +483,57 @@ def test_railway_mongo_url_fallback_and_cors_regex() -> None:
     assert railway_settings.cors_origin_regex == r"https://.*\.vercel\.app"
 
 
+def test_repo_reference_validation_and_analyze_integration() -> None:
+    from app.schemas import RepoReferenceContext
+    from app.services.repo_context import parse_github_repo_url
+
+    # SSRF / non-github.com URLs must be rejected
+    owner, repo_name, _, err = parse_github_repo_url("http://127.0.0.1:8000/owner/repo")
+    assert owner is None and repo_name is None and err is not None
+
+    owner2, repo2, _, err2 = parse_github_repo_url("https://evil.com/owner/repo")
+    assert owner2 is None and repo2 is None and err2 is not None
+
+    ok_owner, ok_repo, ok_branch, ok_err = parse_github_repo_url(
+        "https://github.com/Tanushk-glitch/BriefReady.git", "main"
+    )
+    assert ok_owner == "Tanushk-glitch"
+    assert ok_repo == "BriefReady"
+    assert ok_branch == "main"
+    assert ok_err is None
+
+    mock_repo = RepoReferenceContext(
+        repo_url="https://github.com/Tanushk-glitch/BriefReady",
+        repo_slug="Tanushk-glitch/BriefReady",
+        branch="main",
+        status="linked",
+        status_detail="Linked (Tanushk-glitch/BriefReady @ main)",
+        primary_language="Python",
+        file_paths=["backend/app/main.py", "frontend/src/App.jsx"],
+        detected_stack=["Python", "FastAPI", "React"],
+    )
+
+    async def _fake_fetch(repo_url=None, repo_branch=None):
+        return mock_repo if repo_url else None
+
+    with patch("app.services.langchain_pipeline.fetch_repo_context", side_effect=_fake_fetch):
+        resp = client.post(
+            "/api/analyze",
+            headers={"X-Dev-User-Id": "owner_alpha"},
+            json={
+                "project_title": "Repo Grounded Brief",
+                "raw_request": "We need a client brief portal with PDF export and Google login.",
+                "repo_url": "https://github.com/Tanushk-glitch/BriefReady",
+                "repo_branch": "main",
+            },
+        )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["repo_context"]["status"] == "linked"
+    assert data["repo_context"]["repo_slug"] == "Tanushk-glitch/BriefReady"
+    assert "Tanushk-glitch/BriefReady" in data["brief"]["technical_notes"]
+    assert data["telemetry"]["repo_context"]["repo_slug"] == "Tanushk-glitch/BriefReady"
+
+
+
 

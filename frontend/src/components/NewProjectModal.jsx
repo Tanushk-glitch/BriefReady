@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, Check, Loader2, X } from 'lucide-react'
+import { AlertCircle, Check, GitBranch, Loader2, X } from 'lucide-react'
 import { SAMPLE_REQUESTS } from '../lib/constants'
+import { validateGithubRepoUrl } from '../lib/utils'
 
 const DRAFT_KEY = 'briefready_unsaved_request_draft'
 
@@ -11,15 +12,19 @@ const ANALYSIS_STEPS = [
 ]
 
 export default function NewProjectModal({
-  mode = 'create', // 'create' | 'reanalyze'
+  mode = 'create',
   initialTitle = '',
   initialClient = '',
   initialRequest = '',
+  initialRepoUrl = '',
+  initialRepoBranch = '',
   onClose,
   onSubmit,
 }) {
   const [title, setTitle] = useState(initialTitle)
   const [clientName, setClientName] = useState(initialClient)
+  const [repoUrl, setRepoUrl] = useState(initialRepoUrl)
+  const [repoBranch, setRepoBranch] = useState(initialRepoBranch)
   const [rawRequest, setRawRequest] = useState(() => {
     if (mode === 'reanalyze') return initialRequest
     return localStorage.getItem(DRAFT_KEY) || initialRequest || ''
@@ -27,6 +32,8 @@ export default function NewProjectModal({
   const [submitting, setSubmitting] = useState(false)
   const [stepIdx, setStepIdx] = useState(0)
   const [error, setError] = useState('')
+
+  const repoCheck = validateGithubRepoUrl(repoUrl)
 
   useEffect(() => {
     if (mode === 'create') {
@@ -58,6 +65,10 @@ export default function NewProjectModal({
       setError('Please paste at least 10 characters of the client request.')
       return
     }
+    if (!repoCheck.valid) {
+      setError(repoCheck.error)
+      return
+    }
     setSubmitting(true)
     setError('')
     try {
@@ -65,6 +76,8 @@ export default function NewProjectModal({
         title: title.trim() || undefined,
         client_name: clientName.trim() || undefined,
         raw_request: rawRequest,
+        repo_url: repoUrl.trim() || undefined,
+        repo_branch: repoBranch.trim() || undefined,
       })
       if (mode === 'create') {
         localStorage.removeItem(DRAFT_KEY)
@@ -78,43 +91,43 @@ export default function NewProjectModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-2xl rounded-lg bg-[#131217] border border-[#24212C] overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#24212C]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+      <div className="w-full max-w-2xl br-glass-strong overflow-hidden flex flex-col max-h-[92vh] br-fade-in">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
           <div>
-            <h2 className="text-sm font-semibold text-[#F5F3EF]">
+            <h2 className="text-sm font-semibold text-[#F9F9F9]">
               {mode === 'create'
                 ? 'Analyze New Client Request'
                 : 'Edit & Re-Analyze Client Request'}
             </h2>
-            <p className="text-[11px] text-[#9E99A8] mt-0.5">
+            <p className="text-[11px] text-[#A7A7A7] mt-0.5">
               Input is preserved locally — every extracted item maps verbatim to your text.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1.5 text-[#9E99A8] hover:bg-[#1A1821] hover:text-[#F5F3EF] transition-colors"
+            className="rounded-full p-1.5 text-[#646464] hover:bg-white/[0.08] hover:text-[#F9F9F9] transition-colors"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
           {error && (
-            <div className="flex items-start gap-2 rounded-md border border-[#F43F5E]/40 bg-[#F43F5E]/10 p-3 text-xs text-[#F5F3EF]">
-              <AlertCircle className="h-4 w-4 shrink-0 text-[#F43F5E] mt-0.5" />
+            <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-[#F9F9F9]">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
               <div>
                 <div className="font-semibold">Could not complete analysis</div>
-                <p className="text-[#9E99A8] mt-0.5">{error}</p>
+                <p className="text-rose-200/80 mt-0.5">{error}</p>
               </div>
             </div>
           )}
 
           {mode === 'create' && (
             <div className="space-y-1.5">
-              <span className="text-[10.5px] font-medium uppercase tracking-wider text-[#6B6678]">
+              <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#646464]">
                 Sample Requests
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -123,7 +136,7 @@ export default function NewProjectModal({
                     key={sample.label}
                     type="button"
                     onClick={() => handleLoadSample(sample)}
-                    className="rounded-md bg-[#0C0B0E] hover:bg-[#1A1821] border border-[#24212C] hover:border-[#E07A5F]/40 px-2.5 py-1 text-[11px] text-[#9E99A8] hover:text-[#F5F3EF] transition-colors"
+                    className="rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 hover:border-[#E85002]/60 px-3 py-1 text-[11px] text-[#A7A7A7] hover:text-[#F9F9F9] transition-colors"
                   >
                     {sample.label}
                   </button>
@@ -134,8 +147,8 @@ export default function NewProjectModal({
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="block text-[11px] font-medium text-[#9E99A8] mb-1.5">
-                Project Title <span className="text-[#6B6678]">(optional)</span>
+              <label className="block text-[11px] font-medium text-[#A7A7A7] mb-1.5">
+                Project Title <span className="text-[#646464]">(optional)</span>
               </label>
               <input
                 type="text"
@@ -146,8 +159,8 @@ export default function NewProjectModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-[#9E99A8] mb-1.5">
-                Client Name <span className="text-[#6B6678]">(optional)</span>
+              <label className="block text-[11px] font-medium text-[#A7A7A7] mb-1.5">
+                Client Name <span className="text-[#646464]">(optional)</span>
               </label>
               <input
                 type="text"
@@ -159,17 +172,63 @@ export default function NewProjectModal({
             </div>
           </div>
 
+          {/* Reference Repository (Optional) */}
+          <div className="br-glass-inner p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F9F9F9]">
+                <GitBranch className="h-3.5 w-3.5 text-[#E85002]" />
+                Reference Repository
+                <span className="text-[#646464] font-normal">(optional)</span>
+              </div>
+              {!repoCheck.empty && repoCheck.valid && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300">
+                  {repoCheck.slug}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRepoUrl('')
+                      setRepoBranch('')
+                    }}
+                    aria-label="Clear reference repository"
+                    className="hover:text-[#F9F9F9]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-[1fr_140px]">
+              <input
+                type="url"
+                value={repoUrl}
+                onChange={(e) => setRepoUrl(e.target.value)}
+                placeholder="https://github.com/owner/repo"
+                className="br-input text-xs font-mono"
+              />
+              <input
+                type="text"
+                value={repoBranch}
+                onChange={(e) => setRepoBranch(e.target.value)}
+                placeholder="Branch (e.g. main)"
+                className="br-input text-xs font-mono"
+              />
+            </div>
+            {!repoCheck.valid && (
+              <p className="text-[11px] text-rose-300">{repoCheck.error}</p>
+            )}
+          </div>
+
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[11px] font-medium text-[#9E99A8]">
-                Unstructured Client Request <span className="text-[#F43F5E]">*</span>
+              <label className="text-[11px] font-medium text-[#A7A7A7]">
+                Unstructured Client Request <span className="text-[#E85002]">*</span>
               </label>
-              <span className="font-mono text-[10px] text-[#6B6678]">
+              <span className="font-mono text-[10px] text-[#646464]">
                 {rawRequest.length} chars
               </span>
             </div>
             <textarea
-              rows={8}
+              rows={7}
               value={rawRequest}
               onChange={(e) => setRawRequest(e.target.value)}
               placeholder="Paste the client email, Slack thread, or RFP message verbatim…"
@@ -180,20 +239,20 @@ export default function NewProjectModal({
 
           {/* Loading Progress Steps */}
           {submitting && (
-            <div className="rounded-md border border-[#24212C] bg-[#0C0B0E] px-3.5 py-2.5 flex flex-wrap items-center gap-4">
+            <div className="br-glass-inner px-3.5 py-2.5 flex flex-wrap items-center gap-4">
               {ANALYSIS_STEPS.map((label, idx) => {
                 const done = idx < stepIdx
                 const current = idx === stepIdx
                 return (
                   <div key={label} className="flex items-center gap-1.5 text-[11px]">
                     {done ? (
-                      <Check className="h-3.5 w-3.5 text-[#34D399]" />
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
                     ) : current ? (
-                      <Loader2 className="h-3.5 w-3.5 text-[#E07A5F] animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 text-[#E85002] animate-spin" />
                     ) : (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#363142] mx-1" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#333333] mx-1" />
                     )}
-                    <span className={done || current ? 'text-[#F5F3EF]' : 'text-[#6B6678]'}>
+                    <span className={`font-mono ${done || current ? 'text-[#F9F9F9]' : 'text-[#646464]'}`}>
                       {label}
                     </span>
                   </div>
@@ -202,14 +261,14 @@ export default function NewProjectModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24212C]">
-            <button type="button" onClick={onClose} className="br-btn-secondary py-2 px-3.5">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+            <button type="button" onClick={onClose} className="br-btn-secondary py-1.5 px-4 text-xs">
               Cancel
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="br-btn-primary py-2 px-4"
+              disabled={submitting || !repoCheck.valid}
+              className="br-btn-primary py-1.5 px-4 text-xs"
             >
               {submitting ? (
                 <>

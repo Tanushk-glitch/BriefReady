@@ -38,6 +38,7 @@ from .grounding import (
 )
 from .heuristic_analyzer import _build_questions, run_heuristic_analysis
 from .rag_retriever import retrieve_rag_context
+from .repo_context import fetch_repo_context
 
 logger = logging.getLogger(__name__)
 
@@ -304,10 +305,15 @@ async def analyze_client_request(
     owner_id: str,
     raw_request: str,
     project_title: Optional[str] = None,
+    repo_url: Optional[str] = None,
+    repo_branch: Optional[str] = None,
 ) -> AnalyzeResponse:
     pipeline_start = time.perf_counter()
     settings = get_settings()
     stages: List[AgentStageStatus] = []
+
+    # 0. Optional GitHub Reference Repository Context
+    repo_context = await fetch_repo_context(repo_url=repo_url, repo_branch=repo_branch)
 
     # 1. Clause split + BERT classifier
     clause_tuples = split_sentences_with_offsets(raw_request)
@@ -315,8 +321,10 @@ async def analyze_client_request(
     bert_preds, bert_stage = await bert_classifier.classify_clauses(clauses)
     stages.append(bert_stage)
 
-    # 2. MongoDB RAG retrieval
-    rag_docs, rag_stage = await retrieve_rag_context(owner_id, raw_request)
+    # 2. MongoDB RAG retrieval (enriched with repo context if linked)
+    rag_docs, rag_stage = await retrieve_rag_context(
+        owner_id, raw_request, repo_context=repo_context
+    )
     stages.append(rag_stage)
     rag_titles = [d.get("title", "Playbook") for d in rag_docs]
 
@@ -343,8 +351,28 @@ async def analyze_client_request(
     val_start = time.perf_counter()
     requirements = ground_requirements(raw_request, result["requirements"])  # type: ignore[arg-type]
     vague_terms = ground_vague_terms(raw_request, result["vague_terms"])  # type: ignore[arg-type]
+    brief: EditableBrief = result["brief"]  # type: ignore[assignment]
+    deliverables: List[DeliverableItem] = list(result["deliverables"])  # type: ignore[arg-type]
+
+    if repo_context and repo_context.status == "linked":
+        stack_str = ", ".join(repo_context.detected_stack) or repo_context.primary_language or "Detected from repo"
+        files_preview = ", ".join(repo_context.file_paths[:6]) or "repository root"
+        repo_note = (
+            f"Reference Repository: {repo_context.repo_slug} (branch: {repo_context.branch}). "
+            f"Stack: {stack_str}. Key files: {files_preview}."
+        )
+        if not brief.technical_notes.strip() or "to be confirmed" in brief.technical_notes.lower():
+            brief.technical_notes = repo_note
+        elif repo_context.repo_slug not in brief.technical_notes:
+            brief.technical_notes = f"{brief.technical_notes.strip()}\n\n{repo_note}"
+
     grounded_count = sum(1 for r in requirements if r.grounded)
     val_latency = int((time.perf_counter() - val_start) * 1000)
+    repo_val_note = (
+        f" + repo ({repo_context.repo_slug})"
+        if repo_context and repo_context.status == "linked"
+        else ""
+    )
     stages.append(
         AgentStageStatus(
             stage="grounding_validator",
@@ -352,7 +380,7 @@ async def analyze_client_request(
             mode="live",
             status="ok",
             latency_ms=val_latency,
-            detail=f"Verified {grounded_count}/{len(requirements)} quotes verbatim",
+            detail=f"Verified {grounded_count}/{len(requirements)} quotes verbatim{repo_val_note}",
         )
     )
 
@@ -366,20 +394,22 @@ async def analyze_client_request(
         total_latency_ms=total_latency,
         analyzed_at=utc_now(),
         stages=stages,
+        repo_context=repo_context,
     )
 
     return AnalyzeResponse(
         project_title=str(result["project_title"]),
         raw_request=raw_request,
-        brief=result["brief"],  # type: ignore[arg-type]
+        brief=brief,
         requirements=requirements,
         vague_terms=vague_terms,
         risks=result["risks"],  # type: ignore[arg-type]
         contradictions=result["contradictions"],  # type: ignore[arg-type]
         missing_fields=result["missing_fields"],  # type: ignore[arg-type]
         clarification_questions=result["clarification_questions"],  # type: ignore[arg-type]
-        deliverables=result["deliverables"],  # type: ignore[arg-type]
+        deliverables=deliverables,
         completeness=completeness,
         telemetry=telemetry,
         rag_context_used=rag_titles,
+        repo_context=repo_context,
     )

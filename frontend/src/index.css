@@ -3,75 +3,124 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --br-ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
-  --br-peach: #ffd5c2;
-  --br-blush: #f4bbd0;
-  --br-lavender: #dcccf5;
-  --br-powder: #d8e5fa;
-  --br-mint: #cdebdd;
-  --br-plum: #302b46;
-  --br-muted: #777087;
-  --br-border: #eae4f2;
+  --br-espresso: #1a0c12;
+  --br-rust: #6d261f;
+  --br-accent: #f15a3a;
+  --br-peach: #ff9b77;
+  --br-cream: #ffe2d2;
+  --br-glass-panel: rgba(26, 12, 18, 0.45);
+  --br-glass-inner: rgba(255, 226, 210, 0.06);
+  --br-glass-border: rgba(255, 226, 210, 0.14);
+  --br-glass-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 16px 40px rgba(10, 4, 8, 0.45);
 }
 
-.br-pastel-canvas {
-  background:
-    radial-gradient(ellipse at 8% 12%, rgba(255, 213, 194, 0.42) 0%, transparent 48%),
-    radial-gradient(ellipse at 92% 10%, rgba(216, 229, 250, 0.55) 0%, transparent 50%),
-    radial-gradient(ellipse at 82% 88%, rgba(220, 204, 245, 0.48) 0%, transparent 52%),
-    radial-gradient(ellipse at 18% 85%, rgba(244, 187, 208, 0.35) 0%, transparent 48%),
-    #faf8fc;
-  background-attachment: fixed;
+@keyframes brMeshDrift1 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(6%, 8%, 0) scale(1.1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes brMeshDrift2 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(-7%, 6%, 0) scale(1.12);
+    opacity: 0.88;
+  }
+}
+
+@keyframes brMeshDrift3 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(5%, -7%, 0) scale(1.08);
+    opacity: 0.82;
+  }
+}
+
+.br-mesh-blob-1 {
+  animation: brMeshDrift1 22s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.br-mesh-blob-2 {
+  animation: brMeshDrift2 26s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.br-mesh-blob-3 {
+  animation: brMeshDrift3 19s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.br-dark-canvas {
+  background-color: #1a0c12;
 }
 
 html,
 body,
 #root {
   min-height: 100%;
-  color: #302b46;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-color: #1a0c12;
+  color: #ffe2d2;
+  font-family: 'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
 }
 
-/* Accessible focus rings */
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+
 :focus-visible {
-  outline: 2px solid #7c5cb8;
+  outline: 2px solid #f15a3a;
   outline-offset: 2px;
 }
 
-/* Soft pastel scrollbars */
+/* macOS warm dark glass scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d8cfe8;
+  background: rgba(255, 226, 210, 0.16);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #b9aad2;
+  background: rgba(241, 90, 58, 0.55);
 }
 
 @keyframes brFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(6px) scale(0.995);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes brHighlightFlash {
   0% {
-    background-color: #fdf0f5;
+    background-color: rgba(241, 90, 58, 0.24);
   }
   100% {
-    background-color: #ffffff;
+    background-color: rgba(26, 12, 18, 0.45);
   }
 }
 
@@ -80,10 +129,13 @@ body,
 }
 
 .br-flash {
-  animation: brHighlightFlash 1.3s ease-out;
+  animation: brHighlightFlash 1.2s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .br-mesh-blob-1,
+  .br-mesh-blob-2,
+  .br-mesh-blob-3,
   .br-fade-in,
   .br-flash {
     animation: none;
@@ -97,31 +149,70 @@ body,
 }
 
 @layer components {
+  .br-glass {
+    background: rgba(26, 12, 18, 0.45);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(255, 226, 210, 0.14);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 16px 40px rgba(10, 4, 8, 0.45);
+    @apply rounded-2xl;
+  }
+
+  .br-glass-strong {
+    background: rgba(26, 12, 18, 0.65);
+    backdrop-filter: blur(32px) saturate(190%);
+    -webkit-backdrop-filter: blur(32px) saturate(190%);
+    border: 1px solid rgba(255, 226, 210, 0.18);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18), 0 24px 52px rgba(10, 4, 8, 0.6);
+    @apply rounded-[20px];
+  }
+
+  .br-glass-inner {
+    background: rgba(255, 226, 210, 0.06);
+    border: 1px solid rgba(255, 226, 210, 0.12);
+    @apply rounded-xl;
+  }
+
   .br-card {
-    @apply bg-white/95 border border-[#EAE4F2] rounded-2xl shadow-card backdrop-blur-[2px];
+    background: rgba(26, 12, 18, 0.45);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(255, 226, 210, 0.14);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 16px 40px rgba(10, 4, 8, 0.45);
+    @apply rounded-2xl;
   }
 
   .br-input {
-    @apply w-full rounded-xl border border-[#DDD5E9] bg-white px-3.5 py-2.5 text-sm text-[#302B46] placeholder-[#9B93AD] transition-colors focus:border-[#9B7DD4] focus:outline-none focus:ring-2 focus:ring-[#DCCCF5] disabled:bg-[#F4EFFC]/60 disabled:text-[#777087];
+    background: rgba(255, 226, 210, 0.06);
+    border: 1px solid rgba(255, 226, 210, 0.14);
+    @apply w-full rounded-xl px-3.5 py-2.5 text-sm text-[#FFE2D2] placeholder-[#FFE2D2]/40 transition-colors focus:border-[#F15A3A] focus:bg-[#FFE2D2]/[0.09] focus:outline-none focus:ring-1 focus:ring-[#F15A3A]/60 disabled:bg-[#FFE2D2]/[0.03] disabled:text-[#FFE2D2]/40;
   }
 
   .br-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#302B46] px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#413A5E] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.24), 0 8px 20px rgba(241, 90, 58, 0.28);
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#F15A3A] px-4 py-2 text-sm font-semibold text-[#FFFFFF] transition-all duration-150 hover:bg-[#FF7052] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .br-btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#DCCCF5] border border-[#C6B0EC] px-5 py-2 text-sm font-semibold text-[#302B46] shadow-sm transition-all duration-150 hover:bg-[#D0BAF2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[#F15A3A]/55 bg-[#F15A3A]/20 px-4 py-2 text-sm font-semibold text-[#FFE2D2] transition-all duration-150 hover:bg-[#F15A3A]/30 hover:border-[#F15A3A] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .br-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[#E2DAEE] bg-white px-4 py-2 text-sm font-medium text-[#302B46] shadow-sm transition-all duration-150 hover:bg-[#FDF0F5] hover:border-[#F4BBD0] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    background: rgba(255, 226, 210, 0.06);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 226, 210, 0.16);
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium text-[#FFE2D2] transition-all duration-150 hover:bg-[#FFE2D2]/[0.12] hover:border-[#FFE2D2]/30 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .br-btn-demo {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[#C6B0EC] bg-[#DCCCF5] px-5 py-2 text-sm font-semibold text-[#302B46] shadow-sm transition-all duration-150 hover:bg-[#CEB7F2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    background: rgba(255, 226, 210, 0.08);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 155, 119, 0.35);
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-[#FFE2D2] transition-all duration-150 hover:border-[#F15A3A] hover:bg-[#FFE2D2]/[0.14] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .br-btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#B23B61] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#972F50] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-rose-500/45 bg-rose-500/20 px-4 py-2 text-sm font-semibold text-rose-100 transition-all duration-150 hover:bg-rose-500/30 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 }

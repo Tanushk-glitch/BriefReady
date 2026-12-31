@@ -253,7 +253,7 @@ export function DevAuthBridge({ children, clerkInitError = null }) {
 export function useAuthBridge() {
   const ctx = useContext(AuthBridgeContext)
   if (!ctx) {
-    throw new Error('useAuthBridge must be used inside an auth bridge provider')
+    throw new Error('useAuthBridge must be used within ClerkAuthBridge or DevAuthBridge')
   }
   return ctx
 }

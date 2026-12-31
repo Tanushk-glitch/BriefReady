@@ -61,14 +61,14 @@ export default function ClarificationPanel({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="br-card rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-base font-bold text-[#302B46]">
+    <div className="space-y-4">
+      <div className="br-glass p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <h2 className="text-sm font-bold text-[#F9F9F9]">
             Questions to ask your client
           </h2>
-          <p className="text-sm text-[#777087]">
-            {answeredCount} of {questions.length} answered. Copy pending questions to email or chat, then log client replies below.
+          <p className="text-xs text-[#A7A7A7]">
+            <span className="font-mono text-[#D9C3AB]">{answeredCount}/{questions.length}</span> answered. Copy pending questions to email or chat, then log client replies below.
           </p>
         </div>
 
@@ -76,14 +76,14 @@ export default function ClarificationPanel({
           type="button"
           onClick={handleCopyAll}
           disabled={questions.length === 0}
-          className="br-btn-accent shrink-0"
+          className="br-btn-accent shrink-0 text-xs"
         >
-          {copiedAll ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copiedAll ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           {copiedAll ? 'Copied questions' : 'Copy questions for client'}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {[
           { id: 'all', label: `All (${questions.length})` },
           { id: 'pending', label: `Pending (${questions.length - answeredCount})` },
@@ -93,10 +93,10 @@ export default function ClarificationPanel({
             key={pill.id}
             type="button"
             onClick={() => setFilter(pill.id)}
-            className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-xl border px-3 py-1 text-xs font-semibold transition-colors ${
               filter === pill.id
-                ? 'border-[#302B46] bg-[#302B46] text-white'
-                : 'border-[#EAE4F2] bg-white/90 text-[#777087] hover:bg-[#FDF0F5] hover:text-[#302B46]'
+                ? 'border-[#E85002] bg-[#E85002] text-[#F9F9F9]'
+                : 'border-[#333333] bg-white/[0.04] text-[#A7A7A7] hover:bg-white/[0.08] hover:text-[#F9F9F9]'
             }`}
           >
             {pill.label}
@@ -105,7 +105,7 @@ export default function ClarificationPanel({
       </div>
 
       {visible.length === 0 ? (
-        <div className="br-card rounded-3xl p-8 text-center text-sm text-[#777087]">
+        <div className="br-glass p-6 text-center text-xs sm:text-sm text-[#A7A7A7]">
           No clarification questions match this filter.
         </div>
       ) : (
@@ -116,26 +116,26 @@ export default function ClarificationPanel({
             return (
               <article
                 key={q.id}
-                className={`br-card rounded-3xl p-5 space-y-3 ${
-                  q.answered ? 'border-[#B6E0CC] bg-[#EEF8F3]/60' : ''
+                className={`br-glass p-4 space-y-2.5 ${
+                  q.answered ? 'border-emerald-500/30 bg-emerald-500/[0.04]' : ''
                 }`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#F4EFFC] border border-[#DCCCF5] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#4A317A]">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-white/[0.06] border border-[#333333] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#D9C3AB]">
                       Q{idx + 1}
                     </span>
-                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${prio.badge}`}>
+                    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${prio.badge}`}>
                       {prio.label} priority
                     </span>
                     {q.related_field && (
-                      <span className="rounded-full border border-[#EAE4F2] bg-white px-2.5 py-0.5 text-xs text-[#5A536C]">
+                      <span className="rounded-md border border-[#333333] bg-black/40 px-2 py-0.5 font-mono text-[11px] text-[#A7A7A7]">
                         {q.related_field}
                       </span>
                     )}
                     {q.answered && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#B6E0CC] bg-[#EEF8F3] px-2.5 py-0.5 text-xs font-semibold text-[#1E5640]">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#348A67]" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                        <CheckCircle2 className="h-3 w-3" />
                         Answered
                       </span>
                     )}
@@ -144,37 +144,37 @@ export default function ClarificationPanel({
                   <button
                     type="button"
                     onClick={() => handleCopyOne(q)}
-                    className="br-btn-secondary py-1 px-3 text-xs"
+                    className="br-btn-secondary py-1 px-2.5 text-xs"
                   >
                     {copiedId === q.id ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-[#348A67]" />
+                        <Check className="h-3 w-3 text-emerald-400" />
                         Copied
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3.5 w-3.5" />
+                        <Copy className="h-3 w-3" />
                         Copy
                       </>
                     )}
                   </button>
                 </div>
 
-                <p className="text-[15px] font-semibold text-[#302B46] leading-snug">
+                <p className="text-sm font-semibold text-[#F9F9F9] leading-snug">
                   {q.question}
                 </p>
 
                 {q.rationale && (
-                  <p className="text-xs sm:text-sm text-[#5A536C] flex items-start gap-2">
-                    <HelpCircle className="h-4 w-4 text-[#777087] shrink-0 mt-0.5" />
+                  <p className="text-xs text-[#A7A7A7] flex items-start gap-2">
+                    <HelpCircle className="h-3.5 w-3.5 text-[#646464] shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-[#302B46]">Why it matters:</strong> {q.rationale}
+                      <strong className="text-[#F9F9F9]">Why it matters:</strong> {q.rationale}
                     </span>
                   </p>
                 )}
 
                 {q.answer_note && !isEditing && (
-                  <div className="rounded-2xl border border-[#B6E0CC] bg-[#EEF8F3] px-4 py-2.5 text-sm text-[#1E5640]">
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs sm:text-sm text-emerald-200">
                     <span className="font-bold">Client answer: </span>
                     {q.answer_note}
                   </div>
@@ -182,27 +182,27 @@ export default function ClarificationPanel({
 
                 {!readOnly && (
                   isEditing ? (
-                    <div className="space-y-2.5 pt-2">
+                    <div className="space-y-2 pt-1">
                       <textarea
                         rows={2}
                         value={noteDraft}
                         onChange={(e) => setNoteDraft(e.target.value)}
                         placeholder="Record the client's answer here…"
-                        className="br-input text-sm"
+                        className="br-input text-xs sm:text-sm"
                       />
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           disabled={savingId === q.id}
                           onClick={() => handleSaveNote(q, true)}
-                          className="br-btn-primary py-1.5 text-xs"
+                          className="br-btn-primary py-1 text-xs"
                         >
                           Save &amp; mark answered
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="br-btn-secondary py-1.5 text-xs"
+                          className="br-btn-secondary py-1 text-xs"
                         >
                           Cancel
                         </button>
@@ -216,16 +216,16 @@ export default function ClarificationPanel({
                           setEditingId(q.id)
                           setNoteDraft(q.answer_note || '')
                         }}
-                        className="br-btn-secondary py-1.5 px-3 text-xs"
+                        className="br-btn-secondary py-1 px-2.5 text-xs"
                       >
-                        <MessageSquare className="h-3.5 w-3.5 text-[#6B4CB0]" />
+                        <MessageSquare className="h-3 w-3 text-[#E85002]" />
                         {q.answer_note ? 'Edit answer' : 'Log client answer'}
                       </button>
                       <button
                         type="button"
                         disabled={savingId === q.id}
                         onClick={() => handleSaveNote(q, !q.answered)}
-                        className="text-xs font-bold text-[#4A317A] hover:text-[#302B46] px-2 py-1 transition-colors"
+                        className="text-xs font-semibold text-[#D9C3AB] hover:text-[#E85002] px-2 py-1 transition-colors"
                       >
                         {q.answered ? 'Reopen question' : 'Mark as answered'}
                       </button>

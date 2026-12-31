@@ -35,44 +35,44 @@ export default function RequirementCard({
     <article
       id={`req-card-${requirement.id}`}
       onClick={() => onSelect(requirement.id)}
-      className={`br-card rounded-3xl p-4 sm:p-5 border-l-4 ${effMeta.cardAccent} transition-all ${
-        isHighlighted ? 'ring-2 ring-[#F4BBD0] br-flash' : 'hover:border-[#DCCCF5]'
+      className={`br-glass p-4 border-l-4 ${effMeta.cardAccent} transition-all ${
+        isHighlighted ? 'ring-1 ring-[#E85002] br-flash' : 'hover:border-white/20'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${effMeta.badge}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${effMeta.badge}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${effMeta.dot}`} />
               {effMeta.label}
             </span>
-            <span className="rounded-full border border-[#C4D8F6] bg-[#EFF5FD] px-2.5 py-0.5 text-xs font-medium text-[#254A7C] capitalize">
+            <span className="rounded-full border border-[#333333] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[11px] text-[#A7A7A7] capitalize">
               {requirement.category.replace('_', ' ')}
             </span>
             {isOverridden && (
-              <span className="rounded-full border border-[#DCCCF5] bg-[#F4EFFC] px-2.5 py-0.5 text-xs font-semibold text-[#4A317A]">
-                Updated manually · Original: {aiMeta.short}
+              <span className="rounded-full border border-[#E85002]/40 bg-[#E85002]/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#D9C3AB]">
+                Manual override · AI: {aiMeta.short}
               </span>
             )}
           </div>
 
-          <h3 className="text-sm sm:text-[15px] font-bold text-[#302B46] leading-snug">
+          <h3 className="text-sm font-bold text-[#F9F9F9] leading-snug">
             {requirement.title}
           </h3>
 
           {requirement.source_quote ? (
-            <blockquote className="rounded-2xl border border-[#EAE4F2] bg-[#FAF8FC] px-3.5 py-2 font-mono text-xs text-[#302B46] leading-relaxed">
+            <blockquote className="rounded-xl border border-[#333333] bg-black/50 px-3 py-2 font-mono text-xs text-[#D9C3AB] leading-relaxed">
               &ldquo;{requirement.source_quote}&rdquo;
             </blockquote>
           ) : (
-            <div className="inline-block rounded-full border border-[#F0B4CA] bg-[#FDF0F5] px-3 py-1 text-xs font-semibold text-[#7D2949]">
+            <div className="inline-block rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200">
               Not mentioned in the client request — mark To be confirmed
             </div>
           )}
 
           {requirement.uncertainty_reason && (
-            <p className="text-sm text-[#5A536C] leading-relaxed">
-              <span className="font-semibold text-[#302B46]">Why it matters: </span>
+            <p className="text-xs sm:text-sm text-[#A7A7A7] leading-relaxed">
+              <span className="font-semibold text-[#F9F9F9]">Why it matters: </span>
               {requirement.uncertainty_reason}
             </p>
           )}
@@ -88,9 +88,9 @@ export default function RequirementCard({
                 setOverrideNote(requirement.override_note || '')
                 setOverrideOpen((prev) => !prev)
               }}
-              className="br-btn-secondary py-1.5 px-3 text-xs"
+              className="br-btn-secondary py-1 px-2.5 text-xs"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#6B4CB0]" />
+              <SlidersHorizontal className="h-3 w-3 text-[#E85002]" />
               Update
             </button>
           )}
@@ -101,7 +101,7 @@ export default function RequirementCard({
               setExpanded((prev) => !prev)
             }}
             aria-label={expanded ? 'Hide details' : 'Show details'}
-            className="p-1.5 rounded-full text-[#777087] hover:bg-[#FDF0F5] hover:text-[#302B46] transition-colors"
+            className="p-1.5 rounded-lg text-[#646464] hover:bg-white/[0.06] hover:text-[#F9F9F9] transition-colors"
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
@@ -109,24 +109,24 @@ export default function RequirementCard({
       </div>
 
       {expanded && (
-        <div className="mt-3 pt-3 border-t border-[#EAE4F2] space-y-2 text-xs sm:text-sm text-[#5A536C]">
+        <div className="mt-3 pt-3 border-t border-[#333333] space-y-2 text-xs text-[#A7A7A7]">
           <p>
-            <span className="font-semibold text-[#302B46]">What to do next: </span>
+            <span className="font-semibold text-[#F9F9F9]">What to do next: </span>
             {requirement.impact_note}
           </p>
           {requirement.override_note && (
-            <p className="text-[#4A317A]">
+            <p className="text-[#D9C3AB]">
               <span className="font-semibold">Reviewer note: </span>
               {requirement.override_note}
             </p>
           )}
           {requirement.vague_terms && requirement.vague_terms.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-xs font-semibold text-[#7C3A20]">Ambiguous terms:</span>
+              <span className="text-xs font-semibold text-amber-200">Ambiguous terms:</span>
               {requirement.vague_terms.map((t) => (
                 <span
                   key={t}
-                  className="rounded-full border border-[#F7C5AE] bg-[#FFF1EA] px-2 py-0.5 font-mono text-xs text-[#7C3A20]"
+                  className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-200"
                 >
                   {t}
                 </span>
@@ -139,16 +139,16 @@ export default function RequirementCard({
       {overrideOpen && !readOnly && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mt-4 rounded-2xl border border-[#DCCCF5] bg-[#F4EFFC]/65 p-4 space-y-3"
+          className="mt-3.5 rounded-xl border border-[#E85002]/30 bg-black/60 p-3.5 space-y-3"
         >
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#302B46]">Update status manually</span>
-            <span className="text-[#777087]">
-              Original analysis: <strong className={aiMeta.text}>{aiMeta.short}</strong>
+            <span className="font-bold text-[#F9F9F9]">Update status manually</span>
+            <span className="text-[#646464] font-mono text-[11px]">
+              Original AI: <strong className={aiMeta.text}>{aiMeta.short}</strong>
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {['confirmed', 'unclear', 'missing'].map((st) => {
               const sm = STATUS_META[st]
               const active = pendingStatus === st
@@ -157,10 +157,10 @@ export default function RequirementCard({
                   key={st}
                   type="button"
                   onClick={() => setPendingStatus(st)}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
                     active
                       ? sm.badge
-                      : 'border-[#DDD5E9] bg-white text-[#5A536C] hover:bg-[#FDF0F5]'
+                      : 'border-[#333333] bg-white/[0.04] text-[#A7A7A7] hover:bg-white/[0.08]'
                   }`}
                 >
                   {sm.label}
@@ -183,13 +183,13 @@ export default function RequirementCard({
                 type="button"
                 disabled={savingOverride}
                 onClick={() => applyOverride(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#777087] hover:text-[#302B46]"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A7A7A7] hover:text-[#F9F9F9]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset to original
               </button>
             ) : (
-              <span className="text-xs text-[#777087]">
+              <span className="text-[11px] text-[#646464]">
                 Original status is always preserved for transparency.
               </span>
             )}
@@ -197,7 +197,7 @@ export default function RequirementCard({
               <button
                 type="button"
                 onClick={() => setOverrideOpen(false)}
-                className="br-btn-secondary py-1.5 text-xs"
+                className="br-btn-secondary py-1 text-xs"
               >
                 Cancel
               </button>
@@ -205,7 +205,7 @@ export default function RequirementCard({
                 type="button"
                 disabled={savingOverride}
                 onClick={() => applyOverride(pendingStatus)}
-                className="br-btn-primary py-1.5 text-xs"
+                className="br-btn-primary py-1 text-xs"
               >
                 Save update
               </button>

@@ -2,69 +2,69 @@ export const STATUS_META = {
   confirmed: {
     label: 'Confirmed',
     short: 'Confirmed',
-    dot: 'bg-[#348A67]',
-    text: 'text-[#1E5640]',
-    badge: 'bg-[#EEF8F3] text-[#1E5640] border-[#B6E0CC]',
-    cardAccent: 'border-l-[#80C9A8]',
-    highlight: 'bg-[#E3F4EC] border-b-2 border-[#4CA17E] text-[#164230]',
-    highlightActive: 'bg-[#CDEBDD] border-b-2 border-[#2D7858] text-[#113526] ring-1 ring-[#4CA17E]/40',
+    dot: 'bg-emerald-400',
+    text: 'text-emerald-300',
+    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    cardAccent: 'border-l-emerald-400/80',
+    highlight: 'bg-emerald-500/15 border-b border-emerald-400 text-emerald-200',
+    highlightActive: 'bg-emerald-500/30 border-b-2 border-emerald-300 text-emerald-100 ring-1 ring-emerald-400/50',
   },
   unclear: {
     label: 'Needs clarification',
     short: 'Unclear',
-    dot: 'bg-[#D97A52]',
-    text: 'text-[#7C3A20]',
-    badge: 'bg-[#FFF1EA] text-[#7C3A20] border-[#F7C5AE]',
-    cardAccent: 'border-l-[#F5B091]',
-    highlight: 'bg-[#FFF1EA] border-b-2 border-dashed border-[#D97A52] text-[#5F2914]',
-    highlightActive: 'bg-[#FFD5C2] border-b-2 border-[#C4623B] text-[#4C1F0E] ring-1 ring-[#D97A52]/40',
+    dot: 'bg-amber-400',
+    text: 'text-amber-300',
+    badge: 'bg-amber-500/15 text-amber-200 border-amber-500/30',
+    cardAccent: 'border-l-amber-400/80',
+    highlight: 'bg-amber-500/15 border-b border-dashed border-amber-400 text-amber-200',
+    highlightActive: 'bg-amber-500/30 border-b-2 border-amber-300 text-amber-100 ring-1 ring-amber-400/50',
   },
   missing: {
     label: 'Missing info',
     short: 'Missing',
-    dot: 'bg-[#C95C84]',
-    text: 'text-[#7D2949]',
-    badge: 'bg-[#FDF0F5] text-[#7D2949] border-[#F0B4CA]',
-    cardAccent: 'border-l-[#E493B2]',
-    highlight: 'bg-[#FDF0F5] border-b-2 border-[#C95C84] text-[#611D38]',
-    highlightActive: 'bg-[#F4BBD0] border-b-2 border-[#B0456E] text-[#4C152B] ring-1 ring-[#C95C84]/40',
+    dot: 'bg-rose-400',
+    text: 'text-rose-300',
+    badge: 'bg-rose-500/15 text-rose-200 border-rose-500/30',
+    cardAccent: 'border-l-rose-400/80',
+    highlight: 'bg-rose-500/15 border-b border-rose-400 text-rose-200',
+    highlightActive: 'bg-rose-500/30 border-b-2 border-rose-300 text-rose-100 ring-1 ring-rose-400/50',
   },
 }
 
 export const PROJECT_STATUS_META = {
   needs_clarification: {
     label: 'Needs clarification',
-    dot: 'bg-[#C95C84]',
-    badge: 'bg-[#FDF0F5] text-[#7D2949] border-[#F0B4CA]',
+    dot: 'bg-rose-400',
+    badge: 'bg-rose-500/15 text-rose-200 border-rose-500/30',
   },
   in_review: {
     label: 'In review',
-    dot: 'bg-[#D97A52]',
-    badge: 'bg-[#FFF1EA] text-[#7C3A20] border-[#F7C5AE]',
+    dot: 'bg-amber-400',
+    badge: 'bg-amber-500/15 text-amber-200 border-amber-500/30',
   },
   ready_to_confirm: {
     label: 'Ready to confirm',
-    dot: 'bg-[#348A67]',
-    badge: 'bg-[#EEF8F3] text-[#1E5640] border-[#B6E0CC]',
+    dot: 'bg-emerald-400',
+    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
   },
 }
 
 export const PRIORITY_META = {
   critical: {
     label: 'Critical',
-    badge: 'bg-[#FDF0F5] text-[#7D2949] border-[#F0B4CA]',
+    badge: 'bg-rose-500/15 text-rose-200 border-rose-500/30',
   },
   high: {
     label: 'High',
-    badge: 'bg-[#FFF1EA] text-[#7C3A20] border-[#F7C5AE]',
+    badge: 'bg-amber-500/15 text-amber-200 border-amber-500/30',
   },
   medium: {
     label: 'Medium',
-    badge: 'bg-[#EFF5FD] text-[#254A7C] border-[#C4D8F6]',
+    badge: 'bg-sky-500/15 text-sky-200 border-sky-500/30',
   },
   low: {
     label: 'Low',
-    badge: 'bg-[#F4EFFC] text-[#4A317A] border-[#DCCCF5]',
+    badge: 'bg-white/[0.06] text-[#A7A7A7] border-[#333333]',
   },
 }
 
